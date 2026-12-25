@@ -659,7 +659,7 @@ body{background:radial-gradient(120% 70% at 30% -10%,#3d2414 0,transparent 60%),
 /* =========================================================
    VERSÃO E DIAGNÓSTICO
    ========================================================= */
-const GAME_VERSION = '2026-12-24.1';
+const GAME_VERSION = '2026-12-25.1';
 // Registro do que aconteceu por último (sem chave nem e-mail), para o painel Diagnóstico.
 const LS_DIAG = 'ultimoArremessoMotor.diag.v1';
 const diagLines = (() => { try { const a = JSON.parse(localStorage.getItem(LS_DIAG) || '[]'); return Array.isArray(a) ? a.slice(-80) : []; } catch { return []; } })();
@@ -1407,7 +1407,7 @@ RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 {"analise":"","estado":{"nome":"","stamina":0,"condicao":"","localizacao":"","equipamento":"","dinheiro":0,"fama":"","treinou":"","lesao":"","punicao":"","notas":0,"familia":{},"tecnico":0,"quimica":0,"popularidade":0,"romance":{},"novasFraquezas":[],"novosInimigos":[],"novosJuramentos":[],"novosFeitos":[],"novosNomes":[],"companheiros":[]},"cidade":"","bairro":"","titulo":"","dia":1,"narrativa":[],"acoes":["","","",""],"jogo":null,"briga":null,"posts":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"pesos":{}}
 - "analise": oculta, até 50 palavras.
 - "estado" SEMPRE. "stamina" (energia 0–100: esforço leve 1–3, treino 8–15, noite de sono devolve quase tudo), "dinheiro" (dólares dele), "condicao", "localizacao", "equipamento" e "fama" com o valor DEPOIS do turno. "notas", "familia", "tecnico", "quimica", "popularidade" e "romance" são MUDANÇAS deste turno (0 ou vazio se nada). "lesao" (tornozelo, coxa, joelho, dedo, ombro, costas, nariz, concussão, mão) só para machucado FORA de jogo e briga calculados. "companheiros" só quem entrou ou mudou no grupo dele: [{"nome","funcao","stamina","ferimentos","situacao":"ok|ferido","onde"}].
-- "titulo": título de episódio, como nome de música ou frase dita. "narrativa": sem abrir com data ou local; cada fala em parágrafo próprio começando com "— " ("— Aqui não é campo de futebol — disse o garoto da jaqueta.").
+- "titulo": título de episódio, como nome de música ou frase dita. "narrativa": sem abrir com data ou local; cada fala é um ITEM SEPARADO da lista, nunca no mesmo item da narração, começando com "— " ("— Aqui não é campo de futebol — disse o garoto da jaqueta.").
 - "acoes", logo DEPOIS da "narrativa": releia o último parágrafo e crie EXATAMENTE 4 opções do que ele pode fazer NAQUELE instante, com as pessoas que estão ali (uma ousada, uma verbal, uma do coração, uma prudente). Até 12 palavras, em primeira pessoa; cada uma é AÇÃO, sem aspas nem travessão, e leva a um lugar DIFERENTE.
 - "eventos": 0 a 2 avisos curtíssimos. "fatos": 0 a 3 fatos PERMANENTES curtos; desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS de quem está presente. "proximos": quem você vai trazer logo. "descricoes": {"descrição usada":"Nome real"} de quem ele não conhece. "cena": até 80 palavras do fim do turno (quem está onde, lugar, clima).
 - "pessoas": só quem interagiu com ele e é novo ou mudou, nome REAL, só os campos que mudaram: {"Nome":{"desc":"se ele não sabe o nome","onde":"","com":"grupo","situacao":"","sabe":"dele","sente":"por ele","deve":"dívida/promessa","relacao":"tipo de laço","confia":"degrau do VÍNCULO","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo ou lugar":"situação agora"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou novo [{"texto":"quando/condição → o que acontece"}].
@@ -1725,6 +1725,83 @@ state = loadSave() || state;
 function inlineFmt(html){
   return html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
 }
+const contaPalavras = lista => lista.join(' ').split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length;
+/* FALAS SEPARADAS DA NARRAÇÃO: garantido aqui, seja qual for o modelo. Cada fala abre parágrafo próprio com "— ";
+   o "— disse Fulano." fica com a fala dele; o que vem depois disso é narração e vai para outro parágrafo. */
+const FRASE_FIM = /(?<=[.!?…]["”»)]?)(?<!(?:^|[\s(])(?:\p{Lu}|Sra?|Dra?|Mr|Mrs|Ms)\.)\s+(?=["“«]?\p{Lu})/u;
+const ABRE_FRASE = /^["“«(¡¿…\s.]*[\p{Lu}\d]/u;
+const VERBO_FALA = '(?:diz|disse|dizia|fal(?:a|ou|ava)|pergunt(?:a|ou|ava)|respond(?:e|eu|ia)|grit(?:a|ou|ava)|berr(?:a|ou|ava)|murmur(?:a|ou|ava)|sussurr(?:a|ou|ava)|cochich(?:a|ou|ava)|resmung(?:a|ou|ava)|reclam(?:a|ou|ava)|orden(?:a|ou|ava)|avis(?:a|ou|ava)|anunci(?:a|ou|ava)|exclam(?:a|ou|ava)|retruc(?:a|ou|ava)|rosn(?:a|ou|ava)|coment(?:a|ou|ava)|complet(?:a|ou|ava)|provoc(?:a|ou|ava)|acrescent(?:a|ou|ava)|cham(?:a|ou|ava)|explic(?:a|ou|ava)|zomb(?:a|ou|ava)|insist(?:e|iu|ia)|continu(?:a|ou|ava))';
+const RX_VERBO_FALA = new RegExp(`(?:^|[^\\p{L}])${VERBO_FALA}(?![\\p{L}])`, 'iu'), RX_VERBO_INICIO = new RegExp(`^${VERBO_FALA}(?![\\p{L}])`, 'iu');
+const RX_PASSADO = /(?<!\p{L})(?!(?:estou|europeu)(?!\p{L}))\p{L}{2,}(?:ou|eu|iu|ava|avam|aram|eram|iram|ia|iam)(?!\p{L})/iu;
+const nomesDeGente = () => { const d = state.dossie || {}, nome = x => typeof x === 'string' ? x : x && x.nome; return uniq([d.nome, ...(d.companheiros || []).map(nome), ...(d.conhecidos || []).map(nome), ...Object.values(state.pessoas || {}).map(nome)].map(n => str(n).trim()).filter(n => /^\p{Lu}[\p{L}'’-]+(?: [\p{L}.'’-]+)+$/u.test(n))); };
+const RX_ESCRITO = /mensagem|celular|tela|legenda|coment[aá]rio|cartaz|placa|bilhete|carta|jornal|manchete|letreiro|inscri|t[ií]tulo|recado|papel/i;
+function normalizaTravessao(p){
+  p = String(p).replace(/\s*(?:—|--+)\s*/g, ' — ').replace(/(?<!\d)\s*–\s*(?!\d)/g, ' — ').replace(/(?<=^|[.!?…:]["”]?\s)[-•]\s*(?=["“]?[\p{L}¡¿….])/gu, '— ').replace(/(?<=[\p{L}.!?…,]) -\s?(?=\p{L})/gu, ' — ').replace(/\s+/g, ' ').replace(/(?:— ){2,}/g, '— ').trim();
+  // Fala entre aspas ("Vamos!", disse ele / gritou: "Vamos!") vira fala com travessão; placa, apelido e palavra citada ficam como estão.
+  const fecha = resto => ABRE_FRASE.test(resto.trim()) ? '\n' : ' — ';   // depois da fala: frase nova é narração; minúscula é o "disse Fulano"
+  const nv = `(?=\\s*(?:$|${VERBO_FALA}(?![\\p{L}])))`;
+  p = p.replace(new RegExp(`^["“«]([^"“”«»]{2,}?)[,]?["”»],?${nv}`, 'iu'), (m, f) => `— ${f} — `)
+    .replace(new RegExp(`((?:^|[.!?…])[^.!?…:"“]*(?<![\\p{L}])${VERBO_FALA}(?![\\p{L}])[^.!?…:"“]{0,60}:)\\s*["“«]([^"“”«»]{2,})["”»]`, 'giu'), (m, a, f, pos, todo) => /\p{Ll}/u.test(f) && !RX_ESCRITO.test(a) ? `${a} — ${f}${fecha(todo.slice(pos + m.length))}` : m)
+    .replace(/([.!?…])\s+["“«]([^"“”«»]+[.!?…,])["”»],?(?=\s|$)/gu, (m, a, f, pos, todo) => /\p{Ll}/u.test(f) ? `${a} — ${f.replace(/,$/, '')}${fecha(todo.slice(pos + m.length))}` : m);
+  return p.replace(/[^\S\n]+/g, ' ').replace(/— —/g, '—').replace(/\s—\s*$/, '').replace(/\n$/, '').replace(/ ([,;.!?])(?!\.)/g, '$1').trim();
+}
+// Nome próprio: gente conhecida, ou palavra que a Ficha/Enciclopédia escreve com maiúscula no meio da frase.
+const nomeProprio = t => { const w = (t.match(/[\p{L}'’-]+/u) || [''])[0]; return !!w && (nomesDeGente().some(n => semAcento(n).split(/[^a-z'’-]+/).includes(semAcento(w))) || Object.entries(settings).some(([k, v]) => /^ctx/.test(k) && typeof v === 'string' && new RegExp(`\\p{Ll},? ${w.replace(/[^\p{L}'’-]/gu, '')}(?![\\p{L}])`, 'u').test(v))); };
+function separaFalas(paragrafo, nomes = nomesDeGente()){
+  // "Silas: Eu disse!" (formato de roteiro) vira fala com dono; a narração que vier depois sai da fala.
+  const dono = String(paragrafo).match(/^\s*[*_]*([\p{L}'’. -]{3,40}?)[*_]*\s*:[*_]*\s*([^\s][\s\S]*)$/u);
+  if (dono && nomes.some(n => n === dono[1] || n.split(' ')[0] === dono[1])) {
+    const fr = dono[2].replace(/^[—–-]\s*/, '').replace(/^["“]([^"“”]*)["”]\s*/, '$1 ').trim().split(FRASE_FIM), n = fr.findIndex((f, k) => k > 0 && (/["“—]/.test(f) || nomes.some(x => f.startsWith(x.split(' ')[0]) && RX_PASSADO.test(f))));
+    const resto = n > 0 ? fr.slice(n).join(' ') : '';
+    return [...separaFalas(`— ${(n > 0 ? fr.slice(0, n) : fr).join(' ')} — disse ${dono[1]}.`, nomes), ...(resto ? separaFalas(resto, nomes) : [])];
+  }
+  let p = normalizaTravessao(paragrafo);
+  if (p.includes('\n')) return p.split('\n').flatMap(x => separaFalas(x, nomes));
+  if (!p.includes('—')) return p ? [p] : [];
+  const partes = (p.startsWith('—') ? ' ' + p : p).split(/\s+—\s+/), out = [], guarda = t => { t = t.trim(); if (/[\p{L}\d]/u.test(t)) out.push(t); };
+  let modo = 'narr', cur = partes[0].trim();
+  // Narração grudada no fim da fala, sem travessão: "…o estrago. Gunther Reyes, escorado na amurada, jogava uma moeda."
+  const falar = (texto, prefixo) => {
+    const fr = texto.split(FRASE_FIM), i = fr.findIndex((f, k) => k > 0 && nomes.some(n => f.startsWith(n) && /^[\s,]/.test(f.slice(n.length))) && RX_PASSADO.test(f) && !/[!?]["”]?$/.test(f));
+    cur = prefixo + (i > 0 ? fr.slice(0, i) : fr).join(' '); modo = 'fala';
+    if (i > 0) { guarda(cur); cur = fr.slice(i).join(' '); modo = 'narr'; }
+  };
+  for (let i = 1; i < partes.length; i++) {
+    const c = partes[i].trim(), ant = partes[i - 1].trim(), abre = ABRE_FRASE.test(c), f1 = c.split(FRASE_FIM);
+    if (!c) continue;
+    if (modo === 'narr') {
+      const ultima = cur.split(FRASE_FIM).pop();
+      if (!cur || /:$/.test(cur) || (abre && ((i === partes.length - 1 && /[.!?…]$/.test(c) && f1[0].split(' ').length > 2 && !/^\d/.test(c) && !nomeProprio(c)) || /[.!?…]["”»)]?$/.test(cur) || new RegExp(`${VERBO_FALA},?$`, 'iu').test(ultima)))) { guarda(/[\p{L}]$/u.test(cur) ? (new RegExp(`${VERBO_FALA}$`, 'iu').test(cur) ? cur + ':' : cur + '.') : cur.replace(/,$/, ':')); falar(c, '— '); }
+      else cur += ' — ' + c;
+    } else if (modo === 'fala') {
+      const outra = abre && /[.!?…]["”»)]?$/.test(ant) && !RX_PASSADO.test(f1[0]) && (/[!?]["”»)]?$/.test(f1[0]) || (partes[i + 1] && RX_VERBO_INICIO.test(partes[i + 1].trim())));
+      if (outra) { guarda(cur); falar(c, '— '); }
+      else if (f1.length > 1) { guarda(`${cur} — ${f1[0]}`); cur = f1.slice(1).join(' '); modo = 'narr'; }
+      else { cur += ' — ' + c; modo = 'tag'; }
+    } else falar(c, cur + ' — ');
+  }
+  guarda(cur);
+  return out;
+}
+// Parágrafo de narração enorme (parede de texto) vira dois ou mais, sempre no fim de uma frase.
+function quebraParede(p, max = 110){
+  const n = contaPalavras([p]);
+  if (n <= max || p.startsWith('—')) return [p];
+  const alvo = n / Math.ceil(n / 80), out = [''];
+  for (const f of p.split(FRASE_FIM)) {
+    if (out[out.length - 1] && contaPalavras([out[out.length - 1]]) + contaPalavras([f]) / 2 > alvo) out.push('');
+    out[out.length - 1] = (out[out.length - 1] + ' ' + f).trim();
+  }
+  if (out.length > 1 && contaPalavras([out[out.length - 1]]) < 15) { const u = out.pop(); out[out.length - 1] += ' ' + u; }
+  return out;
+}
+const miudezas = p => p.replace(/\s*\.(?:\s\.){2,}/g, '...').replace(/(?<=\p{Ll}[.!?…])(?=\p{Lu}\p{Ll})/gu, ' ').replace(/\.{4,}/g, '...').replace(/([,;:])\1+/g, '$1').replace(/([!?])\1{2,}/g, '$1')
+  .replace(/(?<!\p{L})(de|da|do|das|dos|que|e|em|um|uma|para|com|no|na|os|as|o)\s+\1(?!\p{L})/gu, '$1').replace(/([,;!?])(?=\p{L})/gu, '$1 ').replace(/^(\p{Ll})/u, l => l.toUpperCase());
+// Entra a narrativa como a IA mandou; sai uma lista de parágrafos arrumada. Passar duas vezes dá o mesmo resultado.
+function arrumaParagrafos(lista){
+  const nomes = nomesDeGente();
+  return (lista || []).flatMap(p => String(p ?? '').split(/\r?\n+/)).flatMap(p => separaFalas(miudezas(p.trim()), nomes)).flatMap(p => quebraParede(p)).map(p => p.startsWith('—') ? p : miudezas(p));
+}
 function fmtPara(p){
   const raw = textoDe(p);
   if (!raw) return '';
@@ -1751,7 +1828,7 @@ function headHTML(c){
     </div>`;
 }
 function chapterHTML(c, streaming=false){
-  const paras = (c.narrativa || []).map(fmtPara).join('');
+  const paras = arrumaParagrafos((c.narrativa || []).map(x => typeof x === 'string' ? x : textoDe(x))).map(fmtPara).join('');
   const ev = listaTextos(c.eventos).map(e => `<div class="event">${esc(e)}</div>`).join('');
   const ia = c.ia ? `<div class="ch-ia">Narrado por ${esc(c.ia)}</div>` : '';
   return `${headHTML(c)}<div class="ch-body">${paras}${streaming ? '<span class="cursor"></span>' : ''}</div>${ev}${ia}`;
@@ -2613,7 +2690,7 @@ function leTurno(full){
   if (!obj || typeof obj !== 'object') return null;
   if (typeof obj.narrativa === 'string') obj.narrativa = obj.narrativa.split(/\n+/).filter(x => x.trim());
   if (!Array.isArray(obj.narrativa)) return null;
-  obj.narrativa = obj.narrativa.map(x => textoDe(x)).filter(x => x.trim());
+  obj.narrativa = arrumaParagrafos(obj.narrativa.map(x => typeof x === 'string' ? x : textoDe(x)));
   if (salvo) {
     // Parou no meio da narrativa: o último parágrafo pode estar cortado.
     const narrFechada = /"narrativa"\s*:\s*\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\]/.test(String(full));
@@ -3376,7 +3453,7 @@ function montaHistorico(nivel = NIVEIS[0]){
     let txt = m.text;
     const o = extractJSON(m.text);
     if (o) {
-      const narrativa = (o.narrativa || []).map(p => cortaTexto(textoDe(p), ultimo ? (nivel.ultimo || 700) : nivel.par));
+      const narrativa = arrumaParagrafos((o.narrativa || []).map(textoDe)).map(p => cortaTexto(p, ultimo ? (nivel.ultimo || 700) : nivel.par));
       if (ultimo && nivel.semEstado) delete o.estado;   // o mesmo que o REGISTRO ATUAL
       const { acoes, ...resto } = o;   // saves antigos tinham as opções antes da cena
       txt = JSON.stringify(ultimo ? { ...resto, narrativa, acoes } : { titulo: o.titulo, dia: o.dia, bairro: o.bairro, narrativa });
@@ -3602,7 +3679,7 @@ async function runTurn(userMsg, displayText){
 const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto que é uma série adolescente de basquete; o jogador controla um garoto brasileiro em Chicago. Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma verbal, uma do coração, uma prudente), de até 12 palavras, do que ele pode fazer agora, em primeira pessoa e como AÇÃO, sem travessão nem aspas ("Pergunto ao técnico…", "Saio pela porta do ginásio"). Só use nomes da lista NOMES QUE ELE CONHECE; os outros, pela aparência. Sem conteúdo sexual.';
 async function pedeSoAcoes(obj, signal){
   const tem = limpaAcoes(obj.acoes);
-  const narr = (obj.narrativa || []).slice(-2).map(p => cortaTexto(textoDe(p), 600)).join('\n');
+  const narr = (obj.narrativa || []).slice(-4).map(p => cortaTexto(textoDe(p), 400)).join('\n');
   const d = state.dossie;
   const pedido = `FIM DO CAPÍTULO "${textoDe(obj.titulo)}":\n${narr}${obj.cena ? `\n\nCENA: ${cortaTexto(textoDe(obj.cena), 500)}` : ''}\n\nNOMES QUE ELE CONHECE: ${uniq(listaTextos([...(d.conhecidos || []), ...listaTextos(obj.estado && obj.estado.novosNomes)])).join(', ') || '(nenhum)'}${(d.companheiros || []).length ? `\nCOMPANHEIROS: ${d.companheiros.map(t => `${t.nome} (${t.situacao})`).join(', ')}` : ''}${tem.length ? `\nJÁ ESCOLHIDAS (não repita): ${tem.join(' | ')}` : ''}\n\nResponda só com o JSON das 4 ações.`;
   const antes = callAI.last, tentativas = callGemini.tentativas;
