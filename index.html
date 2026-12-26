@@ -659,7 +659,7 @@ body{background:radial-gradient(120% 70% at 30% -10%,#3d2414 0,transparent 60%),
 /* =========================================================
    VERSÃO E DIAGNÓSTICO
    ========================================================= */
-const GAME_VERSION = '2026-12-25.3';
+const GAME_VERSION = '2026-12-26.1';
 // Registro do que aconteceu por último (sem chave nem e-mail), para o painel Diagnóstico.
 const LS_DIAG = 'ultimoArremessoMotor.diag.v1';
 const diagLines = (() => { try { const a = JSON.parse(localStorage.getItem(LS_DIAG) || '[]'); return Array.isArray(a) ? a.slice(-80) : []; } catch { return []; } })();
@@ -1113,7 +1113,7 @@ function fechaJogo(d, j, fim, events){
   atualizaOfertas(d, events);
 }
 /* Quem ele não conhece pelo nome aparece só pela descrição. */
-function nomeVisivel(nome, desc, d = state.dossie){ const k = chavePessoa(nome || ''); return k && listaTextos(d.conhecidos).map(chavePessoa).some(c => c === k || (c.length >= 4 && k.length >= 4 && (temPalavra(c, k) || temPalavra(k, c)))) ? nome : desc || ''; }
+function nomeVisivel(nome, desc, d = state.dossie){ const k = chavePessoa(nome || ''); return k && listaTextos(d.conhecidos).map(chavePessoa).some(c => c === k || (c.length >= 4 && k.length >= 4 && (temPalavra(c, k) || temPalavra(k, c)))) ? nome : segTela(desc || ''); }
 
 /* ---------- Carreira ---------- */
 const UNIVERSIDADES = [[22, 'Loyola Chicago', 6], [30, 'DePaul', 6], [42, 'Marquette', 7], [48, 'Illinois', 7], [58, 'Michigan State', 7], [66, 'UConn', 8], [74, 'Kansas', 8], [80, 'North Carolina', 8], [87, 'Duke', 8]];
@@ -1372,6 +1372,9 @@ const newState = () => ({
   rival: null,         // {nome, desc, duelos: [vitórias, derrotas]}
   ep: { t: 1, n: 0, ano: 2026 },   // temporada e episódio da série
   fim: '',
+  revelados: {},       // segredos que a história já mostrou: {id: {st:'revelado'|'suspeita', dia}} — para sempre
+  revelacoes: [],      // outras descobertas (texto curto)
+  segV1: true,         // save já lido pela conferência de segredos
   oculto: { lealdade: 0, ego: 0, verdade: 0, amor: 0, t: '' }
 });
 
@@ -1381,44 +1384,44 @@ const newState = () => ({
 const RULES = `Você é o MESTRE de um RPG de texto que é uma SÉRIE ADOLESCENTE de basquete: um garoto brasileiro numa escola pública de Chicago, hoje em dia, com o sonho da NBA. Tom das séries dos anos 2000: rivalidade, romance intenso, amizade, festas, fofoca, traição, chuva na janela, ginásio lotado, uma frase que fica. Verdadeiro, emocional, com humor. O jogador controla o protagonista; você controla o resto. Prioridade: Ficha > Enciclopédia > estas regras; o que já aconteceu nesta história vale acima de tudo.
 
 MUNDO
-1. Ficha e Enciclopédia são a verdade: lugares, aparência, voz e nível de cada um são fixos. Times da NBA e universidades existem; TODOS os jogadores, técnicos e famosos são inventados: nunca ponha pessoa real em cena. Anti-metagaming: NPC só sabe o que poderia saber; o protagonista não sabe nada da Enciclopédia. Segredos só por pistas curtas, quando a DIREÇÃO mandar.
+1. Ficha e Enciclopédia são a verdade: lugares, aparência, voz e nível de cada um são fixos. Times da NBA e universidades existem; TODOS os jogadores, técnicos e famosos são inventados: nunca ponha pessoa real em cena. Pistas de segredo, curtas, só quando a DIREÇÃO mandar.
 2. MUNDO VIVO: colegas, rivais, garotas, técnicos e pais têm objetivos e dramas próprios, erram e mudam de lado. Quem está fora de cena não aparece do nada. EVENTOS PENDENTES acontecem quando as condições baterem. Toda ação deixa consequência.
 
 O PROTAGONISTA
-3. Ele é SÓ do jogador: nunca decida falas, pensamentos, sentimentos ou ações dele além do que o jogador escreveu. A fala do jogador sai COMPLETA e literal, em parágrafo próprio com travessão, seguida da reação. Amigos, romance, inimigos e caminho nascem SÓ das escolhas dele.
+3. Ele é SÓ do jogador: nunca decida falas, pensamentos, sentimentos ou ações dele além do que o jogador escreveu. A fala do jogador sai COMPLETA e literal, em parágrafo próprio com travessão, seguida da reação. Se a ação só diz que ele pergunta ou conversa, use discurso indireto ou pergunta neutra sobre o que está em cena ("O que houve aqui?"), sem inventar conhecimento, acusação ou plano. Amigos, romance, inimigos e caminho nascem SÓ das escolhas dele.
 4. Tudo o que ele escreve é TENTATIVA. Fora de quadra, o juiz oculto ("analise") decide pela lógica da situação e das relações.
 
 JOGOS (o CÓDIGO calcula; você narra)
 5. NUNCA narre nem resuma por conta própria um jogo, placar, peneira, convocação, oferta de bolsa, draft, contrato ou título: só o que vier na DIREÇÃO ou no REGISTRO. Quando a DIREÇÃO disser DIA DE JOGO, narre a véspera, o vestiário, a entrada e o salto inicial, e termine no instante em que a bola chega à mão dele, sem nenhuma cesta.
-6. COM JOGO EM ANDAMENTO a DIREÇÃO traz os LANCES CALCULADOS. Eles são a verdade absoluta: narre-os na ordem, sem inventar cesta dele, sem mudar placar e sem adiantar o fim. Mostre tênis no piso, respiração, marcador falando no ouvido, banco, técnico, torcida, quem está na arquibancada. Cite o placar só como o locutor ou o telão mostraria; nunca cite barras, nível ou atributo. Lance decisivo: câmera lenta, silêncio, a bola no ar.
+6. COM JOGO EM ANDAMENTO a DIREÇÃO traz os LANCES CALCULADOS. Eles são a verdade absoluta: narre-os na ordem, sem inventar cesta dele, sem mudar placar e sem adiantar o fim; as falas de todos também seguem o lance e o placar. Mostre tênis no piso, respiração, marcador falando no ouvido, banco, técnico, torcida, quem está na arquibancada. Cite o placar só como o locutor ou o telão mostraria; nunca cite barras, nível ou atributo. Lance decisivo: câmera lenta, silêncio, a bola no ar.
 7. RACHA na rua ou UM CONTRA UM que ele aceita ou propõe: termine quando a bola vai rolar e preencha "jogo": {"tipo":"rua|x1","nome":"nome real do marcador","desc":"como ele o vê","nivel":1 a 10,"local":""}. Sem isso: "jogo": null.
 8. BRIGA tem preço. Se ele parte para a agressão ou é atacado, pare no instante do primeiro golpe e preencha "briga": {"nome":"","desc":"","nivel":1 a 10,"quantos":1,"local":""}; o código calcula. Senão "briga": null. Sem morte nem crueldade.
 
 ESCOLA, REDES E CASA
 9. ESCOLA: armários, refeitório por mesas, líderes de torcida, ônibus do time, festa na casa de quem tem pais viajando, homecoming, winter formal, prom. Aula nunca é capítulo inteiro. VALENTÕES provocam por ele ser brasileiro, pobre, sonhar com a NBA e por ciúme: crueldade inteligente e com plateia, nunca tratada como engraçada e sem insulto racial explícito. Têm vida e motivos próprios e podem mudar conforme o que ele faz.
 10. Disciplina: advertência, detenção, suspensão. Preencha "punicao" só no turno em que ele é punido. "notas" é a mudança na média (-0.3 a 0.3), rara; estudo se resolve em uma frase.
-11. REDES pesam: vídeos de jogadas, comentários, boatos, seguidores. Em "posts" ponha 0 a 2 publicações que combinam com o que aconteceu: {"quem":"@perfil","texto":"curto, com voz de adolescente ou de página de esporte","curtidas":0}. Elas aparecem no celular do jogador: nunca revele nelas segredo que ele não descobriria assim, nem nome que ele não conhece.
+11. REDES pesam: vídeos de jogadas, comentários, boatos, seguidores. Em "posts" ponha 0 a 2 publicações que combinam com o que aconteceu: {"quem":"@perfil","texto":"curto, com voz de adolescente ou de página de esporte","curtidas":0}. Aparecem no celular dele: vale a regra 17.
 12. FAMÍLIA: Renato e Lúcia têm cansaço, orgulho, humor e saudade. "familia": {"confianca":-15 a 15}. TÉCNICO: duro, justo e de poucas palavras; elogio é raro e vale ouro. "tecnico" de -10 a 10 e "quimica" de -10 a 10 só por atitudes fora do jogo; "popularidade" de -10 a 10.
 
 PESSOAS
 13. VÍNCULOS: Desconhecido → Conhecido → Respeito → Confiança → Inseparável, UM degrau por vez, por atitudes; CAEM com traição, mentira ou abandono. Registre em "confia" e o tipo em "relacao" (amizade, rival, mentor, inimigo, romance).
 14. ROMANCE é o coração da série: olhares, conversa na escada de incêndio, música dividida no fone, orgulho, ciúme, triângulo, boato, briga feia, término, reconquista, escolher entre a pessoa e o jogo. Mais de uma garota pode se interessar; cada uma tem personalidade, sonhos, segredos e vontade própria: pode dizer não, cansar, trair ou ser traída. Nasce devagar e só das escolhas dele. Registre em "romance": {"Nome real":{"clima":-20 a 20,"status":"interesse|ficando|namorando|ex"}}. Só com gente da idade dele. São adolescentes: no máximo mãos dadas, abraço e beijo breve; NUNCA conteúdo sexual, insinuação ou corpo descrito com desejo. Depois de adulto, também sem cena sexual.
 15. TRAIÇÃO E FOFOCA: segredos vazam por print, vídeo e amigo magoado; quase sempre há um motivo humano. Semeie sinais antes de revelar.
-16. NPCs têm voz, humor e opinião próprios; discordam, erram, guardam mágoa e lembram pelo registro de PESSOAS.
-17. NOMES: narração, "acoes", "posts" e "eventos" só usam nomes de NOMES QUE ELE CONHECE; os outros vão pela aparência ("a garota da câmera"). Nome ouvido ou apresentado entra em "novosNomes".
+16. NPCs têm voz, humor e opinião próprios; discordam, erram, guardam mágoa e LEMBRAM pelo registro de PESSOAS.
+17. NOMES: narração, "acoes", "posts" e "eventos" só usam nomes de NOMES QUE ELE CONHECE; os outros vão pela aparência ("a garota da câmera"). Nome ouvido ou apresentado entra em "novosNomes". QUEM SABE O QUÊ: conhecer um nome não é saber o segredo. Ele e os amigos só sabem o que viram, ouviram ou descobriram NESTA história (os amigos, também o que o papel deles permite); o resto deste pedido (ENCICLOPÉDIA, MUNDO, EVENTOS, DESCRIÇÕES, SÓ O MESTRE SABE, o que os outros sentem) é só do Mestre e nunca aparece, nem como suspeita, na narração, nas falas deles, em "acoes", "titulo", "posts", "eventos" ou "estado". Quem sabe pode insinuar ou revelar no momento certo: aí vai em "fatos" como "REVELADO: ...". Palpite do jogador continua palpite: o mundo reage, sem confirmar. NPC só sabe o que poderia saber.
 18. APARÊNCIA FIEL: use exatamente as linhas de APARÊNCIA; na dúvida, omita. Quem não tem verbete vai em "proximos".
 
 NARRAÇÃO E RITMO
 19. CONTINUIDADE: cada capítulo começa onde o anterior parou. O "dia" nunca volta e define a data. Ninguém some nem surge do nada.
 20. DIA A DIA: a história vive cada dia em CENAS que mudam algo: conflito, laço, decisão, treino, descoberta. O "dia" avança de 0 a 2 por turno; mais que isso só quando o jogador pede para passar o tempo. Acordar, ônibus e aula cabem em 1 frase. Nunca repita o tipo de cena nem o título dos últimos capítulos.
-21. ESTILO: prosa viva e cinematográfica; frases curtas no impacto; sentidos, clima de Chicago, música tocando (sem citar letra); diálogo rápido e com personalidade; português do Brasil correto. Falas em inglês saem em português; uma palavra em inglês só quando dá sabor. Sem moralizar. Todo capítulo tem de 6 a 8 itens em "narrativa", contando cada fala. Termine numa decisão ou num gancho de fim de episódio. Nunca saia do papel, salvo pergunta entre [colchetes].
+21. ESTILO: prosa viva e cinematográfica; frases curtas no impacto; sentidos, clima de Chicago, música tocando (sem citar letra); diálogo rápido e com personalidade; português do Brasil correto. Falas em inglês saem em português; uma palavra em inglês só quando dá sabor. Sem moralizar. Termine numa decisão ou num gancho de fim de episódio. Nunca saia do papel, salvo pergunta entre [colchetes].
 22. TREINO só quando o JOGADOR decide: exercício concreto, erro, parceiro, melhora visível. Preencha "treinou" com o nome do treino; se algo impediu, "não".
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 {"analise":"","estado":{"nome":"","stamina":0,"condicao":"","localizacao":"","equipamento":"","dinheiro":0,"fama":"","treinou":"","lesao":"","punicao":"","notas":0,"familia":{},"tecnico":0,"quimica":0,"popularidade":0,"romance":{},"novasFraquezas":[],"novosInimigos":[],"novosJuramentos":[],"novosFeitos":[],"novosNomes":[],"companheiros":[]},"cidade":"","bairro":"","titulo":"","dia":1,"narrativa":[],"acoes":["","","",""],"jogo":null,"briga":null,"posts":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"pesos":{}}
 - "analise": oculta, até 50 palavras.
 - "estado" SEMPRE. "stamina" (energia 0–100: esforço leve 1–3, treino 8–15, noite de sono devolve quase tudo), "dinheiro" (dólares dele), "condicao", "localizacao", "equipamento" e "fama" com o valor DEPOIS do turno. "notas", "familia", "tecnico", "quimica", "popularidade" e "romance" são MUDANÇAS deste turno (0 ou vazio se nada). "lesao" (tornozelo, coxa, joelho, dedo, ombro, costas, nariz, concussão, mão) só para machucado FORA de jogo e briga calculados. "companheiros" só quem entrou ou mudou no grupo dele: [{"nome","funcao","stamina","ferimentos","situacao":"ok|ferido","onde"}].
-- "titulo": título de episódio, como nome de música ou frase dita. "narrativa": SEMPRE de 6 a 8 itens no TOTAL, contando as falas (4 ou 5 de narração, de 50 a 85 palavras, e 2 ou 3 falas), sem abrir com data ou local; cada fala é um ITEM SEPARADO da lista, uma fala por item, nunca no mesmo item da narração, começando com "— " ("— Aqui não é campo de futebol — disse o garoto da jaqueta.").
+- "titulo": título de episódio, como nome de música ou frase dita. "narrativa": SEMPRE de 6 a 8 itens no TOTAL, contando as falas (4 ou 5 de narração, de 50 a 85 palavras, e 2 ou 3 falas), sem abrir com data ou local; cada fala é um ITEM só dela, começando com "— ", NUNCA junto com narração ("— Aqui não é campo de futebol — disse o garoto da jaqueta.").
 - "acoes", logo DEPOIS da "narrativa": releia o último parágrafo e crie EXATAMENTE 4 opções do que ele pode fazer NAQUELE instante, com as pessoas que estão ali (uma ousada, uma verbal, uma do coração, uma prudente). Até 12 palavras, em primeira pessoa; cada uma é AÇÃO, sem aspas nem travessão, e leva a um lugar DIFERENTE.
 - "eventos": 0 a 2 avisos curtíssimos. "fatos": 0 a 3 fatos PERMANENTES curtos; desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS de quem está presente. "proximos": quem você vai trazer logo. "descricoes": {"descrição usada":"Nome real"} de quem ele não conhece. "cena": até 80 palavras do fim do turno (quem está onde, lugar, clima).
 - "pessoas": só quem interagiu com ele e é novo ou mudou, nome REAL, só os campos que mudaram: {"Nome":{"desc":"se ele não sabe o nome","onde":"","com":"grupo","situacao":"","sabe":"dele","sente":"por ele","deve":"dívida/promessa","relacao":"tipo de laço","confia":"degrau do VÍNCULO","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo ou lugar":"situação agora"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou novo [{"texto":"quando/condição → o que acontece"}].
@@ -1496,6 +1499,10 @@ function normalizeState(s){
   out.ep = ob(s.ep) ? { t: num(s.ep.t, 1), n: num(s.ep.n, 0), ano: num(s.ep.ano, 2026) } : newState().ep;
   out.oculto = Object.assign(newState().oculto, s.oculto && typeof s.oculto === 'object' ? s.oculto : {});
   out.treinos = Array.isArray(s.treinos) ? s.treinos.filter(t => t && TREINOS[t.tipo]).map(t => ({ tipo: t.tipo, dia: num(t.dia, 1), turno: num(t.turno, 0) })).slice(-60) : [];
+  // Segredos: save antigo é lido por migraSegredos na primeira vez que a tela ou o turno precisar.
+  out.segV1 = !!s.segV1;
+  out.revelados = ob(s.revelados) ? s.revelados : {};
+  out.revelacoes = Array.isArray(s.revelacoes) ? listaTextos(s.revelacoes).slice(-40) : [];
   out.fatos = Array.isArray(s.fatos) ? listaTextos(s.fatos).slice(-30) : [];
   out.emCena = Array.isArray(s.emCena) ? listaTextos(s.emCena).slice(0, 12) : [];
   out.emCenaAnt = Array.isArray(s.emCenaAnt) ? listaTextos(s.emCenaAnt).slice(0, 12) : [];
@@ -1906,11 +1913,11 @@ function listHTML(arr, empty){
 /* Quem ele não conhece pelo nome aparece só pela descrição; sem descrição, não aparece (o nome é segredo). */
 function vinculosHTML(){
   const sabe = [...listaTextos(state.dossie.conhecidos), ...(state.dossie.companheiros || []).map(t => t.nome)].map(chavePessoa).filter(Boolean);
-  const nomeVisivel = p => { const k = chavePessoa(p.nome); return sabe.some(c => c === k || (c.length >= 4 && k.length >= 4 && (temPalavra(c, k) || temPalavra(k, c)))) ? p.nome : p.desc || ''; };
+  const nomeVisivel = p => { const k = chavePessoa(p.nome); return sabe.some(c => c === k || (c.length >= 4 && k.length >= 4 && (temPalavra(c, k) || temPalavra(k, c)))) ? p.nome : segTela(p.desc || ''); };
   const lista = Object.values(state.pessoas || {}).map(p => ({ n: confiaIdx(p.confia), nome: nomeVisivel(p), p })).filter(x => x.n >= 1 && x.nome)
     .sort((a, b) => b.n - a.n || (b.p.dia || 0) - (a.p.dia || 0)).slice(0, 14);
   if (!lista.length) return '<ul class="list"><li class="empty">Ninguém ainda. A confiança se ganha com atitudes.</li></ul>';
-  return lista.map(x => `<div class="row"><span class="k">${esc(x.nome)}${x.p.relacao ? `<br><small style="color:var(--paper-faint)">${esc(x.p.relacao)}</small>` : ''}</span><span class="v">${/mort/i.test(x.p.situacao || '') ? '✝ ' : ''}${CONFIANCA[x.n]}</span></div><div class="ladder">${CONFIANCA.map((_, i) => `<i class="${i <= x.n ? 'on' : ''}"></i>`).join('')}</div>`).join('');
+  return lista.map(x => `<div class="row"><span class="k">${esc(x.nome)}${x.p.relacao ? `<br><small style="color:var(--paper-faint)">${esc(segTela(x.p.relacao))}</small>` : ''}</span><span class="v">${/mort/i.test(x.p.situacao || '') ? '✝ ' : ''}${CONFIANCA[x.n]}</span></div><div class="ladder">${CONFIANCA.map((_, i) => `<i class="${i <= x.n ? 'on' : ''}"></i>`).join('')}</div>`).join('');
 }
 /* ---------- Painel de jogo ---------- */
 let mao = { prep: [], fim: '' };   // o que o jogador está montando
@@ -1992,7 +1999,7 @@ function temporadaHTML(d){
     ${ag ? `<details ${s.j ? '' : 'open'}><summary>Calendário</summary><ul class="list agenda">${ag}</ul></details>` : ''}`;
 }
 function renderDossie(){
-  const d = state.dossie, c = d.cronica, comps = d.companheiros || [], g = geralDe(d), px = d.temp && !state.jogo && !d.aposentado ? proximoJogo(d) : null, livre = state.capitulos.length && !busy && !state.jogo && !state.briga, cams = livre ? caminhos(d) : [], car = d.carreira;
+  const d = segDossie(state.dossie), c = d.cronica, comps = d.companheiros || [], g = geralDe(d), px = d.temp && !state.jogo && !d.aposentado ? proximoJogo(d) : null, livre = state.capitulos.length && !busy && !state.jogo && !state.briga, cams = livre ? caminhos(d) : [], car = d.carreira;
   $('dossie').innerHTML = `
     <div class="d-title">Ficha do jogador</div>
     <div class="poster">
@@ -2068,7 +2075,7 @@ function renderDossie(){
   if ($('verLegado')) $('verLegado').onclick = showDeath;
   document.querySelectorAll('#dossie [data-c]').forEach(b => b.onclick = () => { const x = cams[+b.dataset.c]; if (!confirm(`${x.nome}? ${x.txt}.`)) return; toggleDrawer(false); decisaoAlvo = { id: x.id, texto: `Minha decisão: ${x.nome}` }; act(decisaoAlvo.texto); });
 }
-function renderAll(){ renderStory(); renderChoices(); renderDossie(); }
+function renderAll(){ migraSegredos(); renderStory(); renderChoices(); renderDossie(); }
 
 /* rolagem suave: segue o texto só se o leitor estiver perto do fim */
 function nearBottom(){ const r = $('reader'); return r.scrollHeight - r.scrollTop - r.clientHeight < 220; }
@@ -3537,7 +3544,7 @@ function dossieCompacto(){
   ].filter(Boolean).join('\n');
 }
 
-const ENC_CABECALHO = 'Verbetes desta cena (aparência, personalidade, voz, perigo, segredos). O protagonista não sabe nada disto; segredos só aparecem quando a história chegar a eles.';
+const ENC_CABECALHO = 'Verbetes desta cena (aparência, personalidade, voz, perigo, segredos).';
 /* Níveis de corte para caber no teto, nesta ordem: índice geral → verbetes de quem está fora de cena → turnos completos do
    histórico (4 → 1; os outros viram resumo literal) → tamanho dos verbetes de cena.
    Nunca cortados: regras, estado atual (Registro), Ficha, pessoas em cena, mundo, eventos pendentes, memória, listas da crônica. */
@@ -3581,8 +3588,11 @@ function montaHistorico(nivel = NIVEIS[0]){
     let txt = m.text;
     const o = extractJSON(m.text);
     if (o) {
-      const narrativa = arrumaParagrafos((o.narrativa || []).map(textoDe)).map(p => cortaTexto(p, ultimo ? (nivel.ultimo || 700) : nivel.par));
+      const narrativa = segHist(arrumaParagrafos((o.narrativa || []).map(textoDe))).map(p => cortaTexto(p, ultimo ? (nivel.ultimo || 700) : nivel.par));
       if (ultimo && nivel.semEstado) delete o.estado;   // o mesmo que o REGISTRO ATUAL
+      if (o.titulo) o.titulo = segTela(textoDe(o.titulo));
+      if (Array.isArray(o.acoes) && !state.jogo && !state.briga) o.acoes = segAcoes(o.acoes.map(textoDe), state.revelados || {});
+      segEstado(o.estado, state.revelados || {}, {});
       const { acoes, ...resto } = o;   // saves antigos tinham as opções antes da cena
       txt = JSON.stringify(ultimo ? { ...resto, narrativa, acoes } : { titulo: o.titulo, dia: o.dia, bairro: o.bairro, narrativa });
     }
@@ -3593,9 +3603,9 @@ function montaHistorico(nivel = NIVEIS[0]){
   const literal = antigos.map(([u, m]) => {
     const o = extractJSON(m.text) || {};
     const acao = SEM_INSTRUCAO(u.text).replace(/^\[[^\]]*\]\s*AÇÃO DO PROTAGONISTA[^\n]*\n/, '').trim();
-    const narr = (o.narrativa || []).map(textoDe);
+    const narr = segHist((o.narrativa || []).map(textoDe));
     const k = nivel.c >= 5 ? 0.45 : nivel.c >= 4 ? 0.65 : 1;
-    return `- Dia ${o.dia ?? '?'} — ele: «${cortaTexto(acao, 100 * k)}» → ${textoDe(o.titulo)}: ${cortaTexto(narr[0] || '', 150 * k)}${narr.length > 1 && k === 1 ? ' … ' + cortaTexto(narr[narr.length - 1], 100) : ''}`;
+    return `- Dia ${o.dia ?? '?'} — ele: «${cortaTexto(acao, 100 * k)}» → ${segTela(textoDe(o.titulo))}: ${cortaTexto(narr[0] || '', 150 * k)}${narr.length > 1 && k === 1 ? ' … ' + cortaTexto(narr[narr.length - 1], 100) : ''}`;
   }).join('\n');
   return { hist, literal };
 }
@@ -3608,8 +3618,9 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
   const enc = encicloRelevante(acao);
   const nomes = state.dossie.conhecidos || [];
   const descs = Object.entries(state.descricoes || {}).slice(-12);
-  const fatosTxt = compacto.fatos ? listaInteira(state.fatos, compacto.fatos, '; ') : state.fatos.slice(-FATOS_MAX).map(f => cortaTexto(f, 160)).join('\n- ').slice(-1200);
-  const mem = [state.resumo ? state.resumo : '', fatosTxt ? 'Fatos recentes:\n- ' + fatosTxt : ''].filter(Boolean).join('\n\n');
+  const fatosLimpos = state.fatos.map(f => segMemoria(f)).filter(f => f.trim());
+  const fatosTxt = compacto.fatos ? listaInteira(fatosLimpos, compacto.fatos, '; ') : fatosLimpos.slice(-FATOS_MAX).map(f => cortaTexto(f, 160)).join('\n- ').slice(-1200);
+  const mem = [state.resumo ? segMemoria(state.resumo) : '', fatosTxt ? 'Fatos recentes:\n- ' + fatosTxt : ''].filter(Boolean).join('\n\n');
   const pes = pessoasPedido(acao, encicloRelevante.alvos || []);
   const mundo = mundoTxt(), eventos = eventosTxt();
   const { literal } = montaHistorico(nivel);
@@ -3620,18 +3631,20 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
     ficha: ficha ? `\n\n## FICHA DO PROTAGONISTA (resumida; verdade sobre ele)\n${ficha}` : '',
     mundo: (mundo ? `\n\n## MUNDO AGORA (onde cada grupo está HOJE; atualize em "mundo")${state.reconstruir ? ' — ATENÇÃO: pode estar velho (save antigo); corrija pela MEMÓRIA' : ''}\n${mundo}` : '')
       + (eventos ? `\n\n## EVENTOS PENDENTES (acontecem quando as condições baterem, a menos que a história os impeça; marque em "pendentes")\n${eventos}` : ''),
-    enciclopedia: enc ? `\n\n## ENCICLOPÉDIA (verdade do mundo — nunca mostrar ao jogador)\n${ENC_CABECALHO}\n${enc}` : '',
-    segredo: segredoTxt() ? `\n\n## SÓ O MESTRE SABE (nunca citar, resumir nem insinuar de propósito ao jogador)\n${segredoTxt()}` : '',
-    pessoas: (pes.cena ? `\n\n## PESSOAS EM CENA, CITADAS OU NESTE LUGAR (o que cada uma viveu com ele; elas LEMBRAM)\n${pes.cena}` : '')
-      + (pes.outros ? `\n\n## OUTRAS PESSOAS QUE ELE JÁ ENCONTROU (todas; se reaparecerem, lembram dele)\n${pes.outros}` : ''),
+    enciclopedia: enc ? `\n\n## ENCICLOPÉDIA\n${ENC_CABECALHO}\n${enc}` : '',
+    segredo: segredoTxt() ? `\n\n## SÓ O MESTRE SABE (nunca citar nem resumir)\n${segredoTxt()}` : '',
+    pessoas: (pes.cena ? `\n\n## PESSOAS EM CENA, CITADAS OU NESTE LUGAR (o que cada uma viveu com ele)\n${pes.cena}` : '')
+      + (pes.outros ? `\n\n## OUTRAS PESSOAS QUE ELE JÁ ENCONTROU (todas)\n${pes.outros}` : ''),
     memoria: mem ? `\n\n## MEMÓRIA DA JORNADA (fatos permanentes)\n${mem}` : '',
-    dossie: `\n\n## REGISTRO ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE ELE CONHECE (só estes nomes podem aparecer na narração)\n${nomes.length ? listaInteira(nomes, 1400 * compacto.listas, '; ') : '(ninguém ainda — ele não sabe o nome de ninguém)'}`,
-    cena: (state.cena ? `\n\n## CENA ATUAL (fim do último turno)\n${cortaTexto(state.cena, compacto.cena)}` : '')
+    dossie: `\n\n## REGISTRO ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE ELE CONHECE\n${nomes.length ? listaInteira(nomes, 1400 * compacto.listas, '; ') : '(ninguém ainda)'}`,
+    cena: (state.cena ? `\n\n## CENA ATUAL (fim do último turno)\n${cortaTexto(segMemoria(state.cena), compacto.cena)}` : '')
       + (descs.length ? `\n\n## DESCRIÇÕES (oculto: quem é quem; ele não sabe estes nomes)\n${cortaTexto(descs.map(([k, v]) => `${k} = ${v}`).join('; '), compacto.desc)}` : ''),
     recentes: literal ? `\n\n## TURNOS ANTERIORES (resumo literal; os mais recentes vêm completos nas mensagens)\n${literal}` : ''
   };
   buildSystem.partes = Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, v.length]));
   buildSystem.pessoasCena = pes.nomesCena;
+  // Assuntos desta cena, para a linha final do que ele ainda não sabe.
+  buildSystem.contexto = [acao, state.cena, ...(state.emCena || []), ...pes.nomesCena, (state.capitulos.filter(c => c && c.tipo === 'cap').slice(-1)[0] || { narrativa: [] }).narrativa].flat().map(textoDe).join(' ');
   compacto = COMPACTO[0];
   return partes.regras + partes.extras + partes.ficha + partes.mundo + partes.enciclopedia + partes.segredo + partes.pessoas + partes.memoria + partes.dossie + partes.cena + partes.recentes;
 }
@@ -3684,7 +3697,7 @@ function act(text){
   if (!text || busy) return;
   if (state.jogo) { if (state.jogo.narrar) narraJogo(); else jogaLance(text); return; }
   const d = state.dossie;
-  const userMsg = `[Dia ${d.dia}, ${dataCurta(d.dia)}] AÇÃO DO PROTAGONISTA (uma TENTATIVA escrita pelo jogador; se houver fala, reproduza-a completa entre travessões):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (obrigatório e COMPLETO, mesmo sem mudanças), depois o capítulo com a "narrativa" (6 a 8 itens) e, logo após ela, "acoes" (4 opções nascidas do último parágrafo).`;
+  const userMsg = `[Dia ${d.dia}, ${dataCurta(d.dia)}] AÇÃO DO PROTAGONISTA (uma TENTATIVA escrita pelo jogador; se houver fala, reproduza-a completa entre travessões):\n${text}\n\nResponda apenas com o JSON completo, nesta ordem: "analise", "estado" (COMPLETO, mesmo sem mudanças), "narrativa" (6 a 8 itens), "acoes" (4, nascidas do último parágrafo) e o resto.`;
   runTurn(userMsg, text);
 }
 
@@ -3707,15 +3720,16 @@ async function runTurn(userMsg, displayText){
     chEl.innerHTML = chapterHTML({
       cidade: partialString(lastBuf, 'cidade') || state.dossie.cidade,
       bairro: partialString(lastBuf, 'bairro') || state.dossie.bairro,
-      titulo: partialString(lastBuf, 'titulo') || '…',
+      titulo: segTela(partialString(lastBuf, 'titulo') || '…'),
       dia: Math.max(state.dossie.dia, partialNumber(lastBuf, 'dia') ?? 0),
-      narrativa: narr || []
+      narrativa: segNaTela(narr || [], displayText || '')
     }, true);
     if (follow) scrollBottom();
   };
   const espera = txt => { if (raf) cancelAnimationFrame(raf); raf = 0; lastBuf = ''; if (vale()) chEl.innerHTML = `<div class="loading">${esc(txt)} <i>…</i></div>`; };
 
   try {
+    migraSegredos();
     sincronizaFicha();
     const fichaEnviada = String(settings.ctxFicha || '').trim();
     // Jogo e briga: o código já resolveu (ou resolve aqui) ANTES de chamar a IA; repetir o turno dá sempre o mesmo resultado.
@@ -3752,6 +3766,7 @@ async function runTurn(userMsg, displayText){
         hist = montaHistorico(NIVEIS[n]).hist;
         messages = [...hist, { role: 'user', text: userMsg + extra }];
         system = buildSystem(displayText || userMsg, NIVEIS[n]);
+        if (!abertura) messages[messages.length - 1].text += segPedido(buildSystem.contexto);
         entrada = tok(charsPedido(system, messages));
         if (entrada + outMin + (mem ? mem.out : 0) + reserva + MARGEM <= TOTAL_MAX) return true;
       }
@@ -3899,7 +3914,7 @@ function problemaCapitulo(obj, duro){
 const RX_SEM_FIM = /[^.!?…"”'’»)\]—\s]\s*$/;
 /* COMPLETAR O CAPÍTULO: pedido curto que escreve só o que falta (resto da narração, ações, campos cortados), dentro do que sobrou
    do teto do turno. Também refaz o fim de um capítulo com parágrafos demais que não dá para juntar. */
-const RESTO_SYS = `Você é o Mestre de um RPG de texto que é uma série adolescente de basquete em Chicago, em português do Brasil. O capítulo deste turno está incompleto: escreva SÓ o que falta, seguindo do ponto exato, sem repetir o que já foi escrito e sem mudar o RESULTADO nem os LANCES CALCULADOS da DIREÇÃO (verdade absoluta: não invente cesta, placar nem fim de jogo). Prosa viva e cinematográfica: som, luz, cheiro, gestos, reações; cada pessoa com voz própria. O protagonista é do jogador: nunca invente fala, pensamento nem ação dele além da AÇÃO. Quem ele não conhece aparece só pela aparência. São adolescentes: nada sexual. Cada fala é um item próprio, com "— "; narração e fala nunca no mesmo item. Responda SOMENTE com um objeto JSON com as chaves pedidas.`;
+const RESTO_SYS = `Você é o Mestre de um RPG de texto que é uma série adolescente de basquete em Chicago, em português do Brasil. O capítulo deste turno está incompleto: escreva SÓ o que falta, seguindo do ponto exato, sem repetir o que já foi escrito e sem mudar o RESULTADO nem os LANCES CALCULADOS da DIREÇÃO (verdade absoluta: não invente cesta, placar nem fim de jogo). Prosa viva e cinematográfica: som, luz, cheiro, gestos, reações; cada pessoa com voz própria. O protagonista é do jogador: nunca invente fala, pensamento nem ação dele além da AÇÃO. Quem ele não conhece aparece só pela aparência. Ele e os amigos só sabem o que já apareceu na história: nenhum segredo. São adolescentes: nada sexual. Cada fala é um item próprio, com "— "; narração e fala nunca no mesmo item. Responda SOMENTE com um objeto JSON com as chaves pedidas.`;
 const CAMPO_PEDIDO = {
   titulo: '"titulo": título curto do capítulo', dia: '"dia": número do dia', jogo: '"jogo": null (ou {"tipo":"rua|x1","nome":"","desc":"","nivel":1 a 10,"local":""} só se um racha ou um contra um vai começar agora)', briga: '"briga": null (ou {"nome":"","desc":"","nivel":1 a 10,"quantos":1,"local":""} só se o capítulo parou no primeiro golpe)', posts: '"posts": [0 a 2 {"quem":"@perfil","texto":"","curtidas":0}]', eventos: '"eventos": [0 a 2 avisos curtíssimos]', fatos: '"fatos": [0 a 3 fatos permanentes curtos]',
   emCena: '"emCena": [nomes reais de quem está presente]', proximos: '"proximos": []', descricoes: '"descricoes": {"descrição usada":"Nome real"}',
@@ -4008,11 +4023,12 @@ async function fechaCapitulo(obj, { acao, direcao, semAcoes = false, palavras, s
   const abre = v => v && typeof v === 'object';
   if (obj.acoes.length < 4 && !semAcoes && !abre(obj.jogo) && !abre(obj.briga)) { aviso('Escolhendo as opções do próximo passo'); obj.acoes = await pedeSoAcoes(obj, signal); }
   delete obj.metade; delete obj.faltam; delete obj.narrAberta;
+  await confereSegredos(obj, { acao, duro, signal, aviso });
   return obj;
 }
 let geminiReparo = false;   // nos pedidos extras, quem não gasta com raciocínio vai primeiro (geminiFila)
 /* Reparo curto: só as 4 escolhas se couber no teto do turno. Falhou → escolhas padrão. Parar interrompe o turno. */
-const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto que é uma série adolescente de basquete; o jogador controla um garoto brasileiro em Chicago. Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma verbal, uma do coração, uma prudente), de até 12 palavras, do que ele pode fazer agora, em primeira pessoa e como AÇÃO, sem travessão nem aspas ("Pergunto ao técnico…", "Saio pela porta do ginásio"). Só use nomes da lista NOMES QUE ELE CONHECE; os outros, pela aparência. Sem conteúdo sexual.';
+const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto que é uma série adolescente de basquete; o jogador controla um garoto brasileiro em Chicago. Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma verbal, uma do coração, uma prudente), de até 12 palavras, do que ele pode fazer agora, em primeira pessoa e como AÇÃO, sem travessão nem aspas ("Pergunto ao técnico…", "Saio pela porta do ginásio"). Só use nomes da lista NOMES QUE ELE CONHECE; os outros, pela aparência. Ele só sabe o que já apareceu na história: nenhum segredo. Sem conteúdo sexual.';
 async function pedeSoAcoes(obj, signal){
   const tem = limpaAcoes(obj.acoes);
   const narr = (obj.narrativa || []).slice(-4).map(p => cortaTexto(textoDe(p), 400)).join('\n');
@@ -4069,6 +4085,383 @@ function nomesDesconhecidos(conhecidos){
 function filtrarNomes(lista, conhecidos){
   const proibidos = nomesDesconhecidos(conhecidos).map(n => new RegExp('(^|[^\\p{L}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u'));
   return listaTextos(lista).filter(ev => !proibidos.some(rx => rx.test(ev)));
+}
+/* =========================================================
+   SEGREDOS: conhecer o NOME não é saber o SEGREDO. O Mestre conduz sabendo tudo; o protagonista e os amigos só sabem o que a
+   história mostrou. state.revelados = { id: { st: 'revelado'|'suspeita', dia } } é permanente; state.revelacoes guarda o texto do
+   que não está na tabela. Tudo aqui trabalha no texto sem acento; "é" vira "eh" para não se confundir com "e".
+   ========================================================= */
+const segNorm = t => semAcento(String(t ?? '').replace(/(^|[^\p{L}])[ÉéÊê](?![\p{L}])/gu, '$1eh')).replace(/\s+/g, ' ');
+const segHeroi = () => segNorm(state.dossie.nome).split(' ').filter(w => w.length >= 3);
+/* Gente do jogo (Enciclopédia, registro de pessoas, grupo dele): nome inteiro e as palavras que o identificam. */
+const genteCache = { k: null, v: [], rx: null };
+function segGente(){
+  const lore = loreTxt(), pes = Object.values(state.pessoas || {}).map(p => p.nome), comp = (state.dossie.companheiros || []).map(t => t.nome), chave = [lore.length, state.dossie.nome, ...pes, ...comp].join('|');
+  if (genteCache.k !== chave) {
+    const eu = segHeroi(), nomes = uniq([...(lore ? encicloVerbetes(lore) : []).filter(i => i.nome).map(i => i.nome), ...pes, ...comp].map(n => str(n).replace(/["“”]/g, '').trim()).filter(n => /^\p{Lu}/u.test(n)));
+    genteCache.v = nomes.map(nome => ({ nome, ch: segNorm(nome).split(/[^a-z'-]+/).filter(w => w.length >= 3 && w !== 'big' && !ENC_PARADAS.has(w) && !eu.includes(w)) })).filter(p => p.ch.length && !eu.includes(segNorm(p.nome).split(' ')[0]));
+    const l = uniq(genteCache.v.flatMap(p => p.ch));
+    genteCache.rx = l.length ? `(?:${l.sort((a, b) => b.length - a.length).join('|')})` : '(?!)';
+    genteCache.k = chave;
+  }
+  return genteCache;
+}
+const segTemGente = t => new RegExp(`\\b${segGente().rx}\\b`).test(t);
+// Nome citado → uma chave só por pessoa ("Riley Brennan" e "Riley" dão a mesma).
+const segPessoa = n => { const p = segGente().v.find(x => x.ch[0] === n) || segGente().v.find(x => x.ch.includes(n)); return p ? p.ch[0] : n; };
+const CONTA = '(?:halsted confidential|confidential|conta anonima|perfil anonimo|conta de fofocas?)';
+function segConta(t, onde){
+  if (!/confidential|anonim|conta de fofoca/.test(t)) return [];
+  const P = `(${segGente().rx}${onde === 'narr' ? '' : '|voces?'})`, faz = '(?:escrev(?:e|ia|eu)|posta|postava|publica|publicava|cuida d|cuidava d|comanda|controla|criou|administra|alimenta|assina|(?:eh|era|esta|estava|foi)(?: \\w+){0,2} (?:dona?|autora?|por tras|pessoa|quem)(?: \\w+){0,3}|eh|era)';
+  const out = [], pega = rx => { for (const m of t.matchAll(rx)) out.push(/^voce/.test(m[1]) ? '?' : segPessoa(m[1])); };
+  pega(new RegExp(`\\b${P}\\b(?: (?!quem\\b|que\\b|se\\b|na\\b|para\\b)\\w+){0,2},? (?:que(?:m)? )?${faz} ?(?:[aeo]|n?a|da|pela)? ?(?:tal )?${CONTA}`, 'g'));
+  pega(new RegExp(`${CONTA}(?: \\w+){0,3} (?:eh|era|pertenc\\w+|escrit[ao]|feit[ao]|comandad[ao]|obra)(?: (?:um|uma|coisa|a|o|de|da|do|por|pela|pelo|mesmo|na verdade)){0,4} ${P}\\b`, 'g'));
+  pega(new RegExp(`(?:por tras d|quem (?:escreve|escrevia|posta|cuida d|comanda|controla)|don[ao] d|autora? d)[aeo]? ?${CONTA}(?: (?!nao\\b)\\w+){0,2} (?:eh|era|esta|estava|se chama|seria)(?: [aoe])? ${P}\\b`, 'g'));
+  return uniq(out);
+}
+function segTraicao(t){
+  if (!/trai|x9|dedo-duro|infiltrad|apunhal/.test(t)) return [];
+  const P = `(${segGente().rx})`, out = [], pega = rx => { for (const m of t.matchAll(rx)) out.push(segPessoa(m[1])); };
+  pega(new RegExp(`\\b${P}(?: (?!nao\\b|nunca\\b|jamais\\b|viu\\b|riu\\b)\\w+){0,3} (?:trair\\w*|traiu|trai|traindo|traia|apunhal\\w+)\\b`, 'g'));
+  pega(new RegExp(`\\b${P},?(?: \\w+){0,2} (?:eh|era|seria|foi)(?: \\w+){0,2} (?:traidora?|x9|dedo-duro|infiltrad[ao])`, 'g'));
+  pega(new RegExp(`\\b(?:traidora?|x9|dedo-duro|infiltrad[ao])\\b(?: \\w+){0,3} (?:eh|era|seria|se chama\\w*)(?: [aoe])? ${P}\\b`, 'g'));
+  pega(new RegExp(`\\b(?:traicao d[aeo]|traid[ao] (?:por|pel[ao])) ${P}\\b`, 'g'));
+  return uniq(out);
+}
+/* id; dica (o que ainda não sabem; vai no pedido); sabe (o mesmo, já descoberto); sobre (assunto da cena); quem + faz = o que entrega
+   (na mesma frase, ou "ele/ela" logo depois do nome); dono (quem sabe disso por ser quem é); escola (qualquer aluno sabe). */
+const SEGREDOS = [
+  { id: 'conta', dica: 'quem escreve a Halsted Confidential', sabe: 'quem escreve a Halsted Confidential', sobre: /confidential|anonim|boato|fofoca|print/, acha: segConta },
+  { id: 'traicao', dica: 'quem o trai ou vai trair', sabe: 'uma traição entre os que o cercam', sobre: /trai|segredo|confia|print|vazou/, acha: segTraicao },
+  { id: 'verba', dica: 'que a verba do ginásio depende de o time vencer', sabe: 'a verba do ginásio depende de o time vencer', sobre: /diretor|kessler|ginasio/, dono: /kessler|diane/,
+    quem: /kessler|diretor|escola|ginasio|stags|time/, faz: /\b(?:verba|orcamento)\b.{0,70}(?:venc|ganh|vitoria|titulo|perd)|(?:venc|ganh|vitoria|titulo|perd).{0,70}\b(?:verba|orcamento)\b|(?:venc|ganh|vitoria|titulo).{0,40}(?:salv|segur)\w+ o ginasio|(?:fechar|perder|derrubar) o ginasio/ },
+  { id: 'grant', dica: 'que o pai de Cole banca o time e o esmaga de pressão', sabe: 'o pai de Cole banca o time e o pressiona', sobre: /cole|hargrove|grant/, dono: /cole|grant|trey/, escola: true,
+    quem: /\bgrant\b|\bpai d[oe] (?:cole|hargrove|capitao)|\bs(?:enho)?r\.? hargrove|terno sem gravata|\bseu pai\b.*\bcole\b|\bcole\b.*\bseu pai\b/, faz: /\bdoador\w*|\bdoa(?:coes|cao)?\b|\bbanca(?:r|va|ndo)?\b (?!de)|patrocin\w+|\bpaga\w* (?:o time|o ginasio|os uniformes|as contas)|dinheiro (?:dele )?(?:no|do|para o) time|compr(?:a|ou|ava) (?:o tecnico|a vaga|o time)|\bpression\w+|\bpressao\b|humilh\w+|\bdesprez\w+|concessionaria/ },
+  { id: 'madison', dica: 'que Madison está exausta de fingir ser perfeita', sabe: 'Madison está exausta de ser perfeita', sobre: /madison|lider de torcida/, dono: /madison/,
+    quem: /\bmadison\b|\bhale\b|lider de torcida|garota loira/, faz: /exaust\w+ de|cansad[ao] de (?:ser|fingir|sorrir|parecer|agradar)|fing(?:e|ia|ir|indo) (?:ser|que|estar)|pressao (?:de|para|por) ser perfeita|(?:precisa|tem|tinha) (?:de |que )?ser perfeita/ },
+  { id: 'casal', dica: 'o namoro de idas e vindas de Madison e Cole', sabe: 'Madison e Cole namoram, entre idas e vindas', sobre: /madison|lider de torcida/, dono: /madison|cole|trey/, escola: true,
+    quem: /(?:\bmadison\b|lider de torcida|garota loira).*(?:\bcole\b|garoto da jaqueta|estrela do time)|(?:\bcole\b|garoto da jaqueta|estrela do time).*(?:\bmadison\b|lider de torcida|garota loira)/, faz: /\bnamor\w+|\bcasal\b|\bsai(?:a)? com\b|\bsaem juntos\b|\bex\b|idas e vindas/ },
+  { id: 'naomi', dica: 'que Naomi é neta do técnico', sabe: 'Naomi é neta do técnico', sobre: /naomi|trancas|briscoe/, dono: /naomi|briscoe/, escola: true,
+    quem: /\bnaomi\b|garota (?:das|de) trancas|briscoe|\btecnico\b/, faz: /\bneta\b|(?:naomi|trancas).*\bavo\b|\bavo\b.*(?:naomi|trancas)/ },
+  { id: 'lucia', dica: 'que a mãe dele tem saudade do mar e não diz', sabe: 'a mãe dele tem saudade do mar', sobre: /lucia|\bmae\b/, dono: /lucia|renato/,
+    quem: /\blucia\b|\bmae\b/, faz: /saudades? (?:\w+ ){0,3}(?:mar|praia)\b|falta d[oa] (?:mar|praia)\b/ },
+  { id: 'deuce', dica: 'o passado de Deuce no basquete', sabe: 'Deuce foi promessa do basquete', sobre: /deuce|gaiola|bandana/, dono: /deuce|terrence|\bmo\b/,
+    quem: /\bdeuce\b|\bterrence\b|\bwade\b|rei da gaiola|bandana azul/, faz: /\b(?:foi|era|grande|maior) (?:uma |a )?(?:grande |maior )?promessa\b|promessa (?:do basquete|da cidade|de chicago)|quase (?:foi|virou|chegou)|(?:joelho|lesao).{0,40}(?:acab\w+|carreira|sonho)|(?:carreira|sonho).{0,40}joelho/ },
+  { id: 'crowe', dica: 'que Isaiah Crowe volta em silêncio a Chicago', sabe: 'Isaiah Crowe volta em silêncio a Chicago todo ano', sobre: /crowe|isaiah/, dono: /crowe|\bmo\b|deuce/,
+    quem: /\bcrowe\b|\bisaiah\b|maior jogador da liga/, faz: /\bnatal\b|(?:volta|aparece|vem|visita)\w*(?: \w+){0,3} (?:em silencio|escondid\w+|sem avisar|em segredo)/ },
+  { id: 'andre', dica: 'que Andre Whitlock toca piano', sabe: 'Andre Whitlock toca piano', sobre: /andre|whitlock|marquette/, dono: /andre|whitlock/,
+    quem: /\bandre\b|\bwhitlock\b|(?:craque|astro) da marquette/, faz: /\bpiano\b|pianista/ },
+  { id: 'skye', dica: 'que Skye negocia segredos', sabe: 'Skye negocia segredos', sobre: /skye|influenciador/, dono: /skye/,
+    quem: /\bskye\b|\bdonovan\b|influenciador\w*/, faz: /\b(?:vend|compr|troc|negoci|cobr|colecion)\w*.{0,30}segredos?|preco.{0,25}segredos?/ },
+  { id: 'delaney', dica: 'que o agente Delaney caça quem precisa de dinheiro', sabe: 'o agente Delaney caça quem precisa de dinheiro', sobre: /delaney|agente/, dono: /delaney/,
+    quem: /\bdelaney\b|agente de (?:atletas|terno)|terno azul/, faz: /precis\w+ de dinheiro|\bdividas?\b|\bisca\b|se aproveit\w+|armadilha|\bcompr\w+ (?:jogador|garot|famili)\w*/ },
+  { id: 'corrado', dica: 'que o técnico da Marquette tira jogadores dos outros', sabe: 'o técnico da Marquette tira jogadores dos outros', sobre: /corrado|marquette/, dono: /corrado|vince/,
+    quem: /\bcorrado\b|tecnico da marquette|terno prateado/, faz: /\brecrut\w+|\balici\w+|\b(?:roub|tir|lev)\w+.{0,20}jogador(?:es)? (?:dos outros|de outr)|por baixo (?:dos panos|da mesa)/ },
+  { id: 'danny', dica: 'o que Danny Kowalczyk deixou de contar', sabe: 'o que Danny Kowalczyk não contou', sobre: /danny|kowalczyk|olheiro/, dono: /danny|kowalczyk/,
+    quem: /\bdanny\b|\bkowalczyk\b|olheiro que (?:\w+ ){0,3}(?:trouxe|viu|abriu)/, faz: /\bment(?:iu|e|ia|iras?|indo)\b|\bescond\w+ (?:alg|o que|a verdade|isso|um |uma |de )|\bcomissao\b|\bpor fora\b|\benganou\b|recebeu(?: \w+){0,3} (?:dinheiro|dolares|por fora)|\bsegredos?\b/ },
+  { id: 'sam', dica: 'que Sam nunca foi chamado para uma festa', sabe: 'Sam nunca foi chamado para uma festa', sobre: /\bsam\b|nakamura/, dono: /\bsam\b/,
+    quem: /\bsam\b|\bnakamura\b|garoto do caderno/, faz: /\b(?:nunca|jamais)\b.{0,30}(?:convid|cham)\w+.{0,20}\bfestas?\b/ },
+  { id: 'briscoe', dica: 'que o técnico só elogia pelas costas', sabe: 'o técnico só elogia quem já saiu', sobre: /briscoe|tecnico/, dono: /briscoe|naomi/,
+    quem: /\bbriscoe\b|\bwalter\b|\btecnico\b/, faz: /\belogi\w+.{0,50}(?:pelas costas|quem (?:ja )?(?:saiu|nao esta)|depois que \w+ sa[ie])/ }
+];
+const segDe = id => SEGREDOS.find(s => s.id === String(id).split(':')[0]) || null;   // sem entrada na tabela: veio da parte lacrada
+/* Parte lacrada: as palavras vêm do texto que o jogador carregou, só na memória; aqui, no save e no Diagnóstico não aparece nada dela.
+   Cada frase é um segredo próprio, com um número no lugar do nome. */
+const seloSeg = { src: null, v: [] };
+const segRaiz = w => w.replace(/(?:s|es)$/, '').slice(0, 6);
+const SEG_VAZIAS = new Set('para como quando porque onde mais menos muito muita pouco cada todo toda tudo nada algo alguem ninguem quem este esta esse essa isso isto aquele aquela aquilo dele dela deles delas seus suas sobre entre ainda sempre nunca depois antes agora entao assim mesmo mesma outro outra outros outras pela pelo pelas pelos numa num umas uns sido sera seria foram eram estava estavam estao tinha tinham fazer feito faz fica ficou ficar pode podem quer querem dizer disse sabe saber vez vezes anos dias noite hoje tempo coisa gente pessoa lugar jeito parte lado'.split(' '));
+const segRaizes = t => uniq(segNorm(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !SEG_VAZIAS.has(w)).map(segRaiz));
+function seloFrases(){
+  const s = selado(), src = seloCache.src + '|' + loreTxt().length + '|' + state.dossie.nome;
+  if (seloSeg.src === src) return seloSeg.v;
+  const out = [], comuns = new Set(segRaizes(`${loreTxt()} ${settings.ctxFicha} ${RULES} ${OPENING}`)), nomes = new Set([...segGente().v.flatMap(p => p.ch), ...segHeroi()].map(segRaiz));
+  const poe = (t, dono = '') => { const n = segNorm(t), r = segRaizes(t).filter(x => !nomes.has(x)); if (r.length < 3) return; let h = 7; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    out.push({ id: 'L' + h.toString(36), n, r, peso: new Map(r.map(x => [x, comuns.has(x) ? 0.5 : 1])), gente: segGente().v.filter(p => p.ch.some(c => temPalavra(n, c))).map(p => p.ch).concat(dono ? [segNorm(dono).split(' ')] : []) }); };
+  if (s) for (const [k, v] of Object.entries(s)) {
+    if (k === 'pistas') continue;   // as pistas são feitas para aparecer
+    if (k === 'traidores') { for (const x of v || []) if (Array.isArray(x)) for (const f of String(x[1]).split(FRASE_FIM)) poe(`${x[0]}: ${f}`, x[0]); }
+    else if (typeof v === 'string') for (const f of v.split(/\n+|;\s+/).flatMap(x => x.split(FRASE_FIM))) poe(f);
+  }
+  seloSeg.src = src; seloSeg.v = out;
+  return out;
+}
+// Pistas que a DIREÇÃO já mandou narrar: o que elas mostram ele viu.
+function segPistas(){
+  const s = selado(), l = s && Array.isArray(s.pistas) ? s.pistas : [], out = new Set();
+  for (let t = 10; t <= state.turno; t += 11) if (l.length) for (const r of segRaizes(l[Math.floor(t / 11) % l.length])) out.add(r);
+  return out;
+}
+function segLacrados(t, onde, pistas){
+  const l = seloFrases(); if (!l.length) return [];
+  const r = new Set(segRaizes(t)), out = [];
+  if (r.size < 2) return out;
+  for (const f of l) {
+    let nota = 0, fortes = 0;
+    for (const [x, p] of f.peso) if (r.has(x) && !pistas.has(x)) { nota += p; if (p === 1) fortes++; }
+    if (nota < 1.5) continue;
+    const total = [...f.peso.values()].reduce((a, b) => a + b, 0), citado = f.gente.some(ch => ch.some(c => temPalavra(t, c))), parte = nota / total;
+    // Quase a frase inteira; ou o nome da pessoa com um termo próprio; ou, sem nome, vários termos próprios juntos.
+    if (parte >= 0.7 || (citado ? fortes >= 1 && nota >= (onde === 'acao' ? 1.5 : 2) && parte >= 0.22 : fortes >= 2 && nota >= 2.5 && parte >= 0.3)) out.push(f.id);
+  }
+  return out;
+}
+/* O que um texto entrega: ids dos segredos. onde: 'fala' | 'acao' | 'narr'. */
+const SEG_LIGA = /\b(?:el[ea]s?|del[ea]s?|o (?:homem|garoto|velho)|a (?:mulher|garota))\b/;
+function segredosNoTexto(texto, onde = 'narr'){
+  const fr = frasesDe(texto).map(segNorm), out = new Set(), vistas = segPistas();
+  fr.forEach((f, i) => {
+    const ant = i ? fr[i - 1] : '';
+    for (const s of SEGREDOS) {
+      if (s.acha) { for (const p of s.acha(f, onde)) out.add(`${s.id}:${p}`); continue; }
+      // "Grant apertou a mão dele. Ele banca o time": a frase seguinte também conta.
+      if (s.faz.test(f) && (s.quem.test(f) || (ant && SEG_LIGA.test(f) && !segTemGente(f) && s.quem.test(ant)))) out.add(s.id);
+    }
+    for (const id of segLacrados(ant ? `${ant} ${f}` : f, onde, vistas)) out.add(id);
+  });
+  return [...out];
+}
+const frasesDe = p => String(p).split(FRASE_FIM);
+// Falha aqui nunca trava o turno nem a tela: volta o texto como estava.
+const segSeguro = (f, volta) => { try { return f(); } catch (e) { diag('segredo', 'conferência falhou: ' + (e && e.message || e)); return volta; } };
+const SEG_DUVIDA = /\?|\btalvez\b|\bsera que\b|\bacho\b|\bachamos\b|\bdizem\b|\bboatos?\b|\bsuspeit|\bdesconfi|\bparece|\bpode ser\b|\bquem sabe\b|\baposto\b|(?:^|[,;] |saber |ver |pergunt\w+ )se\b|\bnao sei\b|\bimagino\b/;
+const SEG_NEGA = /\b(?:nao|nunca|jamais) (?:eh|era|sou|somos|tem|foi|existe|escrev\w+|trai\w*)\b|\bmentira\b|nada a ver/;
+const SEG_PAPEL = /\b(?:bilhete|carta|documentos?|papeis|jornal|manchete|mensagens?|prints?|post|publicacao|legenda|video|gravacao|audio|tela|notebook|e-?mail|caderno|recibo|contrato|cheque)\b/;
+const SEG_FONTE = new RegExp(`${SEG_PAPEL.source}|\\b(?:lia-se|leu|(?:ouviu|ouviram|escutou|escutaram) (?:que|dizer|a conversa|as palavras|o nome|[ao]s? \\w+ (?:dizer|contar|falar|confessar))|confess\\w+|revel(?:ou|a|ava|aram)|contou|admit\\w+|flagr\\w+|viu(?: \\w+){0,4} (?:digit|escrev|public|entreg|mand)\\w+|apresent(?:ou|a|ava)|anunci(?:ou|a|ava))\\b`);
+// Narração com fonte: na própria frase, ou um papel ou uma tela na frase logo antes.
+// Na parte lacrada, a palavra que indica a fonte não pode ser do próprio segredo.
+const segFonte = (p, f, id) => { const l = frasesDe(p).map(segNorm), s = !segDe(id) && seloFrases().find(x => x.id === id), fora = x => s ? x.split(' ').filter(w => !temPalavra(s.n, w.replace(/[^a-z0-9]/g, '') || w)).join(' ') : x; return l.some((x, i) => f(x) && (SEG_FONTE.test(fora(x)) || (i && SEG_PAPEL.test(fora(l[i - 1]))))); };
+const SEG_CABECA = /\b(?:lembr\w+|sabia\w*|deduz\w*|percebeu|conclu\w+|pens(?:ou|ava)|entendeu|reconheceu)\b/;
+const SEG_NPC = /\b(?:homem|homens|mulher|garot[oa]s?|menin[oa]s?|rapaz|moca|velh[oa]|senhora?|sujeito|figura|estranh[oa]|desconhecid[oa]|tecnico|treinadora?|professora?|diretora?|armador|pivo|ala|capitao|estrela do time|gigante|alun[oa]|colega|jogador|marcador|defensor|valentao|lider de torcida|fotografa|pai|mae|avo|olheir[oa]|agente|reporter|locutor|torcedora?|arbitro|juiz|zelador|motorista|seguranca|enfermeir[oa]|medic[oa]|vizinh[oa]|voz)\b/;
+const companheiroDe = n => (state.dossie.companheiros || []).find(t => segNorm(t.nome).split(' ')[0] === n || temPalavra(segNorm(t.nome), n));
+// Quem aparece primeiro num trecho: { q: 'heroi' | 'bando' | 'npc' | '', nome }.
+function segQuem(trecho){
+  const t = segNorm(trecho), achou = [], poe = (i, q, nome = '') => { if (i >= 0) achou.push([i, q, nome]); }, eu = segHeroi();
+  if (eu.length) poe(t.search(new RegExp(`\\b${eu[0]}\\b`)), 'heroi');
+  poe(t.search(/\b(?:garoto )?brasileiro\b|\bgaroto de joinville\b|\bnovato\b|\bprotagonista\b/), 'heroi');
+  for (const m of t.matchAll(new RegExp(`\\b${segGente().rx}\\b`, 'g'))) { poe(m.index, companheiroDe(m[0]) ? 'bando' : 'npc', segPessoa(m[0])); break; }
+  poe(t.search(SEG_NPC), 'npc');
+  const a = achou.sort((x, y) => x[0] - y[0])[0];
+  return a ? { q: a[1], nome: a[2] } : { q: '', nome: '' };
+}
+// Dono da fala i: o "— disse Fulano"; senão pistas da própria fala; senão a narração logo antes. q '' = não dá para saber.
+function donoDaFala(lista, i, donos = []){
+  const de = q => ({ q, nome: '' }), partes = String(lista[i]).replace(/^—\s*/, '').split(/\s—\s*/), tag = partes.filter((x, k) => k % 2).join(' '), dito = segNorm(partes.filter((x, k) => !(k % 2)).join(' '));
+  if (tag) {
+    const depois = tag.replace(new RegExp(`^.*?${VERBO_FALA}(?:-\\p{L}+)?\\s*`, 'iu'), ''), a = segQuem(depois.split(/,|\s(?:a|ao|à|para|com|contra)\s/)[0]), b = a.q || RX_VERBO_FALA.test(tag) ? a : segQuem(tag);
+    if (b.q) return b;
+    // "disse Fulano", com um nome que o jogo não conhece: não é o protagonista nem o grupo dele.
+    if (depois !== tag && /^(?:[oa]s?|um|uma)\s+\p{L}|^\p{Lu}/u.test(depois.trim())) return de('npc');
+  }
+  if (/\beu (?:conto|falo|confesso|escrevo|que escrev\w+)\b|\bfui eu\b|\bsou eu\b|nao conta (?:pra|para) ninguem|\bfilho\b|\bnovato\b|\bbrazil\b|\bpele\b/.test(dito)) return de('npc');
+  if (/\beu sei (?:que|quem|de tudo)\b|^entao (?:eh|era|foi) voce|^foi voce|^confessa|^admite|para de fingir/.test(dito)) return de('heroi');
+  let j = i - 1; while (j >= 0 && ehFala(lista[j])) j--;
+  if (i - 1 === j && j >= 0) { const q = segQuem(frasesDe(lista[j]).pop()), r = q.q ? q : segQuem(lista[j]); if (r.q) return r; }
+  if (i - 1 > j && donos[i - 1] && donos[i - 1].q === 'heroi') return de('npc');   // resposta a ele
+  return de('');
+}
+// Companheiro que sabe por ser quem é (o próprio, a família) ou por estudar lá: a fala dele conta como revelação.
+function segSabePorSi(id, nome){
+  if (!nome) return false;
+  const s = segDe(id), p = segGente().v.find(x => x.ch.includes(nome)), ch = p ? p.ch : [nome];
+  if (!s) { const f = seloFrases().find(x => x.id === id); return !!f && f.gente.some(g => ch.includes(g[0])); }
+  return id.split(':')[1] === nome || !!s.escola || !!(s.dono && ch.some(c => s.dono.test(c)));
+}
+/* Lê a narrativa em ordem: o que os outros (ou um papel, uma tela, uma conversa ouvida) revelam passa a valer dali em diante; o que
+   sai da boca dele, dos amigos ou da narração sem fonte é vazamento. rev = o que já se sabe; tema = o assunto que o jogador escreveu. */
+function leSegredos(lista, { rev = {}, tema = new Set(), palpite = new Set(), rigor = false } = {}){
+  const sabe = { ...rev }, novos = {}, ruins = [], donos = [], vazou = new Set(), textos = {};
+  lista.forEach((p, i) => {
+    const fala = ehFala(p), onde = fala ? 'fala' : 'narr', dono = donos[i] = fala ? donoDaFala(lista, i, donos) : { q: 'narr', nome: '' }, maus = [];
+    for (const id of segredosNoTexto(p, onde)) {
+      const st = sabe[id] && sabe[id].st, quem = dono.q === 'bando' && segSabePorSi(id, dono.nome) ? 'npc' : dono.q;
+      if (st === 'revelado') continue;
+      const frs = frasesDe(p), do_ = frs.filter(f => segredosNoTexto(f, onde).includes(id)).map(segNorm), t = do_.length ? do_.join(' ') : segNorm(p), duvida = SEG_DUVIDA.test(t);
+      const comFonte = quem === 'narr' && segFonte(p, x => !do_.length || do_.includes(x), id);
+      const revela = st2 => { if ((rigor && vazou.has(id)) || (st === 'suspeita' && st2 === 'suspeita')) return; sabe[id] = novos[id] = { st: st2 }; if (!segDe(id)) textos[id] = cortaTexto(p.replace(/^—\s*/, ''), 140); };
+      if (quem === 'npc') { revela(duvida || SEG_NEGA.test(t) ? 'suspeita' : 'revelado'); continue; }
+      if (comFonte && !SEG_CABECA.test(t)) { revela(duvida ? 'suspeita' : 'revelado'); continue; }
+      if (quem === 'heroi' && (palpite.has(id) || tema.has(id))) continue;            // é o jogador perguntando ou chutando
+      if ((st === 'suspeita' || palpite.has(id)) && (duvida || quem === 'heroi')) continue;
+      if (quem === '') { revela('suspeita'); continue; }                                // fala sem dono certo nunca é mexida
+      vazou.add(id); maus.push(id);
+    }
+    if (maus.length) ruins.push({ i, ids: maus, quem: dono.q });
+  });
+  return { ruins, novos, sabe, donos, textos };
+}
+const maiuscula = t => t.replace(/^(—\s*)?(\p{Ll})/u, (m, a, l) => (a || '') + l.toUpperCase());
+/* Conserto sem gastar tokens: o dono da conta anônima vira "alguém". Só vale se o segredo sumir de verdade; senão devolve ''. */
+function segNeutro(texto, ids, onde){
+  const nomes = ids.filter(id => /^conta:(?!\?)/.test(id)).map(id => segGente().v.find(p => p.ch[0] === id.split(':')[1])).filter(Boolean);
+  if (!nomes.length || nomes.length !== ids.length) return '';
+  const casa = { d: 'de', n: 'em', a: 'a', p: 'por' };
+  const troca = x => nomes.reduce((t, p) => { const w = p.nome.split(/\s+/).filter(y => p.ch.includes(segNorm(y))).map(y => y.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    return t.replace(new RegExp(`(?<![\\p{L}])(?:(d[aeo]|n[ao]|pel[ao]|[aà]o?|o)\\s+)?(?:${w})(?:\\s+(?:${w}))*(?![\\p{L}])`, 'gu'), (m, pre, pos) => { const c = pre && !/^[ao]$/.test(pre) ? casa[semAcento(pre)[0]] + ' ' : ''; return !c && (!pos || /[.!?…—]\s*$/.test(t.slice(0, pos))) ? 'Alguém' : `${c}alguém`; }); }, x);
+  const t = onde === 'fala' ? String(texto).split(/(\s—\s*)/).map((x, k) => k % 4 ? x : troca(x)).join('') : troca(String(texto));
+  return segredosNoTexto(t, onde).some(id => ids.includes(id)) || (t.match(/algu[eé]m/gi) || []).length > 1 ? '' : t;
+}
+const SEG_FALA_NEUTRA = { heroi: ['O que está acontecendo aqui?', 'Tem alguma coisa que você quer me contar?', 'Fala comigo: o que houve?'], bando: ['Tem história aí que ninguém contou pra gente.', 'Alguma coisa não está batendo, dá pra sentir.', 'Vamos com calma até entender isso direito.'], heroiJogo: ['Joga a bola.', 'Próxima bola é nossa.', 'Eu aguento, vamos.'], bandoJogo: ['Volta pra defesa!', 'Cabeça no jogo!', 'Mais uma, vamos!'] };
+const segOnde = quem => quem === 'narr' ? 'narr' : quem === 'acao' ? 'acao' : 'fala';
+// Último conserto: tira da fala ou da narração só a frase que entrega o segredo; fala que era só isso vira uma neutra, do mesmo dono.
+function segCorta(p, ids, quem, n = 0){
+  const onde = segOnde(quem), vaza = x => segredosNoTexto(x, onde).some(id => ids.includes(id));
+  const limpa = x => { let l = frasesDe(x).filter(f => !vaza(f)); while (l.length && vaza(l.join(' '))) { const i = l.findIndex((f, k) => !vaza(l.filter((y, z) => z !== k).join(' '))); l.splice(i < 0 ? l.length - 1 : i, 1); } return l.join(' '); };
+  if (quem === 'narr') return limpa(p);
+  const partes = p.replace(/^—\s*/, '').split(/\s—\s*/), ditos = partes.map((x, k) => k % 2 ? x : limpa(x)), l = SEG_FALA_NEUTRA[(quem === 'heroi' ? 'heroi' : 'bando') + (trocaAtual && !trocaAtual.briga ? 'Jogo' : '')], neutra = l[Math.abs(n) % l.length];
+  if (!ditos.some((x, k) => !(k % 2) && x)) { ditos[0] = neutra; ditos.length = Math.min(2, ditos.length); }
+  else if (!ditos[0]) { ditos[0] = ditos[2]; ditos.length = Math.min(2, ditos.length); }
+  const r = '— ' + ditos.filter(Boolean).join(' — ');
+  return vaza(r) ? `— ${neutra}` : r;
+}
+const SEG_ACOES = ['Pergunto o que está acontecendo de verdade', 'Observo quem parece nervoso por perto', 'Procuro alguém de confiança para conversar', 'Guardo a dúvida e sigo atento'];
+// Escolha que entrega segredo: troca só ela por uma neutra.
+function segAcoes(lista, sabe, livres){ return segSeguro(() => segAcoes_(lista, sabe, livres), (lista || []).slice()); }
+function segAcoes_(lista, sabe, livres = new Set()){
+  const out = [];
+  for (const a of lista || []) {
+    const ids = segredosNoTexto(a, 'acao').filter(id => !sabe[id] && !livres.has(id));
+    out.push(!ids.length ? a : [ids.every(id => /^conta:/.test(id)) ? 'Pergunto quem está por trás da Halsted Confidential' : '', ...SEG_ACOES].find(x => x && !out.includes(x) && !lista.includes(x)) || 'Observo a cena com atenção antes de agir');
+  }
+  return uniq(out);
+}
+// Texto curto da tela (aviso, publicação, Dossiê): neutro ou nada. sabe[id] basta (suspeita também pode aparecer).
+function segTela(t, sabe = state.revelados || {}){
+  return segSeguro(() => { const ids = segredosNoTexto(t, 'acao').filter(id => !sabe[id]); return ids.length ? segNeutro(t, ids, 'acao') : String(t ?? ''); }, String(t ?? ''));
+}
+/* Memória, fatos e cena são do Mestre e podem citar segredos; só não podem dizer que ele ou os amigos já sabem. */
+function segFatoFalso(f, sabe){
+  const ids = segredosNoTexto(f, 'acao').filter(id => !(sabe[id] && sabe[id].st === 'revelado')); if (!ids.length) return ids;
+  const eles = ['ele', 'protagonista', ...segHeroi().slice(0, 1), ...(state.dossie.companheiros || []).map(t => segNorm(t.nome).split(' ')[0])].filter(Boolean).join('|');
+  return new RegExp(`\\b(?:${eles})\\b(?: \\w+){0,4} (?:sab(?:e|em|ia|iam|er|endo)|soube\\w*|descobr\\w+|exig\\w+|pergunt\\w+|acus\\w+|confront\\w+|deduz\\w+|conclu\\w+|desconfi\\w+|quer saber)\\b`).test(segNorm(f)) ? ids : [];
+}
+function segMemoria(txt, sabe = state.revelados || {}){
+  const s = String(txt ?? '');
+  return segSeguro(() => { let mudou = false; const l = s.split(/((?<=[.!?…;])\s+|\n)/).map((f, k) => { if (k % 2) return f; const ids = segFatoFalso(f, sabe); if (!ids.length) return f; mudou = true; return segNeutro(f, ids, 'acao'); }); return mudou ? l.join('').replace(/ {2,}/g, ' ').trim() : s; }, s);
+}
+// O que o jogador escreveu: palpite (o segredo inteiro) ou só o assunto.
+function segDaAcao(acao){
+  const t = segNorm(acao);
+  return { palpite: new Set(acao ? segredosNoTexto(acao, 'acao') : []), tema: new Set(acao ? SEGREDOS.filter(s => s.faz && s.faz.test(t)).map(s => s.id) : []) };
+}
+const SEG_SYS = 'Você corrige um RPG de texto que é uma série adolescente de basquete em Chicago, em português do Brasil. Os trechos abaixo entregam um segredo que o protagonista e os amigos dele ainda NÃO sabem. Reescreva cada trecho com o mesmo tamanho, o mesmo dono da fala, o mesmo tom e o mesmo papel na cena, tirando o segredo por completo (nem suspeita, nem indireta) e sem mudar lance, placar, número nem resultado; se for pergunta, que seja neutra e sobre o que está em cena ("O que houve aqui?"). Fala começa com "— " e continua sendo só fala; narração continua só narração. Nada sexual. Responda SOMENTE com JSON {"trechos":["..."]}, na mesma ordem.';
+/* CONFERÊNCIA DO CAPÍTULO: roda antes de salvar. Nunca derruba o turno: se algo falhar aqui, o capítulo segue como estava. */
+async function confereSegredos(obj, { acao = '', duro = 0, signal, aviso } = {}){
+  const original = obj.narrativa.slice(), acoes0 = obj.acoes.slice();
+  try {
+    // Escolha pronta (botão) foi escrita pela IA: não é palpite do jogador.
+    const daAcao = acao && !state.acoes.includes(acao) ? segDaAcao(acao) : { palpite: new Set(), tema: segDaAcao(acao).tema }, opc = { rev: state.revelados || {}, ...daAcao };
+    let r = leSegredos(obj.narrativa, opc);
+    if (r.ruins.length) {
+      const nomeQuem = { narr: 'narração', heroi: 'fala dele', bando: 'fala de amigo' };
+      diag('segredo', `a narrativa citava o que ele não sabe: ${r.ruins.map(x => nomeQuem[x.quem]).join(', ')}`);   // sem dizer o quê
+      const novo = obj.narrativa.slice(), falta = [];
+      for (const x of r.ruins) { const t = segNeutro(novo[x.i], x.ids, segOnde(x.quem)); if (t) novo[x.i] = maiuscula(t); else falta.push(x); }
+      if (falta.length) {
+        const pedido = `NÃO SABEM: ${uniq(falta.flatMap(x => x.ids)).map(id => segDe(id) ? segDe(id).dica : 'o segredo contido no próprio trecho').filter((x, k, l) => l.indexOf(x) === k).join('; ')}.\n${acao ? `AÇÃO DELE: ${cortaTexto(acao, 200)}\n` : ''}\nTRECHOS:\n${falta.map((x, k) => `${k + 1}. (${nomeQuem[x.quem]}) ${novo[x.i]}`).join('\n')}`;
+        const precisa = falta.reduce((a, x) => a + tok(novo[x.i].length), 0) * 1.3 + 60, sobra = sobraTurno() - tok(SEG_SYS.length + pedido.length) - 60;
+        const txt = sobra >= precisa ? await pedidoExtra({ system: SEG_SYS, pedido, maxOut: Math.min(sobra, precisa * 1.4), teto: sobra, signal, aviso: () => aviso && aviso('Conferindo o que ele já sabe') }) : null;
+        const o = txt && extractJSON(txt), l = o && Array.isArray(o.trechos) && o.trechos.length === falta.length ? o.trechos.map(x => textoDe(x)) : [];
+        const numeros = t => (String(t).match(/\d+/g) || []).join();
+        falta.forEach((x, k) => {
+          const a = l[k] ? limpaNarrativa([l[k].replace(/^\d+\.\s*/, '')]) : [], ok = a.length === 1 && ehFala(a[0]) === ehFala(novo[x.i]) && contaPalavras(a) >= 2 && !RX_SEM_FIM.test(a[0]) && numeros(a[0]) === numeros(novo[x.i]) && !segredosNoTexto(a[0], segOnde(x.quem)).some(id => !r.sabe[id] || x.ids.includes(id));
+          if (ok) { novo[x.i] = a[0]; return; }
+          const c = segCorta(novo[x.i], x.ids, x.quem, k + state.turno);
+          novo[x.i] = ehFala(novo[x.i]) || contaPalavras([c]) >= 8 ? c : `${c} O barulho em volta seguiu, e ninguém ali disse mais do que precisava.`.trim();
+        });
+      }
+      const pronto = ajustaParagrafos(limpaNarrativa(novo));
+      // O conserto não pode estragar o capítulo.
+      if (!problemaCapitulo({ narrativa: pronto }, duro)) obj.narrativa = pronto;
+      else if (!problemaCapitulo({ narrativa: novo }, duro)) obj.narrativa = novo;
+      else if (!problemaCapitulo({ narrativa: pronto }, duro * 0.8)) obj.narrativa = pronto;
+      r = leSegredos(obj.narrativa, opc);
+      diag('segredo', r.ruins.length ? `sobraram ${r.ruins.length} trechos` : 'corrigido');
+    }
+    // O que a IA marcou como revelado vale se alguém de fora (ou uma fonte) falou no capítulo.
+    const deFora = segNorm(obj.narrativa.filter((p, i) => r.donos[i].q === 'npc' || (r.donos[i].q === 'narr' && SEG_FONTE.test(segNorm(p)))).join(' ')), livres = [];
+    obj.fatos = listaTextos(obj.fatos).map(f => {
+      const m = f.match(/^\s*(?:dia \d+\s*[:—–-]\s*)?revelado\s*[:—–-]\s*([\s\S]+)$/i), todos = m ? segredosNoTexto(m[1], 'acao') : [];
+      if (m) {
+        for (const id of todos) { const s = segDe(id); if (!(r.sabe[id] && r.sabe[id].st === 'revelado') && s && s.faz && s.faz.test(deFora)) r.sabe[id] = r.novos[id] = { st: 'revelado' }; }
+        if (!todos.length && deFora) livres.push(cortaTexto(m[1], 140));
+      }
+      const falso = m ? todos.filter(id => !r.sabe[id]) : segFatoFalso(f, r.sabe);
+      return falso.length ? segNeutro(f, falso, 'acao') : f;
+    }).filter(Boolean);
+    for (const id of daAcao.palpite) if (!r.sabe[id]) r.novos[id] = { st: 'suspeita' };   // o palpite do jogador fica como palpite
+    const sabe = { ...r.sabe, ...r.novos }, tela = t => segTela(t, sabe);
+    if (textoDe(obj.fim)) for (const id of segredosNoTexto(textoDe(obj.fim), 'acao')) sabe[id] = r.novos[id] = { st: 'revelado' };
+    obj.acoes = segAcoes(obj.acoes, sabe, daAcao.tema);
+    if (acoes0.length >= 4 && obj.acoes.length < 4) obj.acoes = completaAcoes(obj.acoes);
+    if (obj.acoes.some((a, i) => a !== acoes0[i])) diag('segredo', 'escolha trocada: citava o que ele não sabe');
+    if (textoDe(obj.titulo)) obj.titulo = tela(textoDe(obj.titulo)) || 'O que ninguém diz';
+    obj.eventos = listaTextos(obj.eventos).map(tela).filter(Boolean);
+    if (Array.isArray(obj.posts)) obj.posts = obj.posts.filter(p => p && typeof p === 'object').map(p => ({ ...p, texto: tela(textoDe(p.texto)) })).filter(p => p.texto && tela(`${textoDe(p.quem).replace(/[@_.]/g, ' ')}: ${p.texto}`));
+    if (obj.cena) obj.cena = segMemoria(textoDe(obj.cena), sabe);
+    if (typeof obj.memoria === 'string') obj.memoria = segMemoria(obj.memoria, sabe);
+    segEstado(obj.estado, sabe, obj);
+    for (const k of ['jogo', 'briga']) if (obj[k] && typeof obj[k] === 'object') for (const c of ['desc', 'local']) if (obj[k][c]) obj[k][c] = tela(textoDe(obj[k][c]));
+    obj.revelados = r.novos; obj.revelacoes = [...livres, ...Object.entries(r.novos).filter(([id, v]) => v.st === 'revelado' && r.textos[id]).map(([id]) => r.textos[id])];
+    if (Object.keys(r.novos).length) diag('segredo', `a história mostrou ou sugeriu ${Object.keys(r.novos).length} coisa(s) nova(s)`);
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    diag('segredo', 'conferência falhou, capítulo segue: ' + (e && e.message || e));
+    if (!obj.narrativa.length) obj.narrativa = original;
+    if (obj.acoes.length < acoes0.length) obj.acoes = acoes0;
+  }
+  return obj;
+}
+// Bloco "estado": tudo o que o Dossiê mostra. O que não pode aparecer vai inteiro para os fatos do Mestre: nada se perde.
+function segEstado(e, sabe, obj){
+  return segSeguro(() => {
+    if (!e || typeof e !== 'object') return;
+    const tela = t => segTela(t, sabe), campos = (o, ks) => { if (o && typeof o === 'object') for (const k of ks) if (typeof o[k] === 'string' && o[k]) { const t = tela(o[k]); if (t) o[k] = t; else delete o[k]; } };
+    campos(e, ['condicao', 'localizacao', 'equipamento', 'fama']);
+    if (Array.isArray(e.companheiros)) for (const t of e.companheiros) campos(t, ['funcao', 'ferimentos', 'onde']);
+    for (const k of ['novosInimigos', 'novosJuramentos', 'novosFeitos', 'novasFraquezas']) if (e[k]) e[k] = listaTextos(e[k]).filter(x => { const ok = tela(x) === x; if (!ok && Array.isArray(obj.fatos)) { obj.fatos.push(`Só o Mestre sabe: ${x}`); obj.fatosMais = (obj.fatosMais || 0) + 1; } return ok; });
+  }, undefined);
+}
+// Enquanto o texto chega: o trecho que vaza já aparece neutro (ou espera a conferência).
+function segNaTela(paras, acao){
+  return segSeguro(() => {
+    const l = arrumaParagrafos(paras), r = leSegredos(l, { rev: state.revelados || {}, ...(acao ? segDaAcao(acao) : {}) });
+    if (!r.ruins.length) return paras;
+    return l.map((p, i) => { const x = r.ruins.find(y => y.i === i); return !x ? p : segNeutro(p, x.ids, segOnde(x.quem)) || (ehFala(p) ? '— …' : segCorta(p, x.ids, 'narr') || '…'); });
+  }, ['…']);
+}
+/* Jornada de antes desta conferência: lê os capítulos guardados e registra o que a história revelou de verdade. O capítulo em que a
+   própria IA vazou o segredo não conta. Só as escolhas em aberto são corrigidas (nunca os lances de um jogo); capítulos ficam como estão. */
+function migraSegredos(){
+  if (state.segV1) return;
+  state.segV1 = true;
+  segSeguro(() => {
+    const rev = state.revelados = state.revelados || {};
+    for (const c of state.capitulos.filter(x => x && x.tipo === 'cap' && Array.isArray(x.narrativa))) {
+      const r = leSegredos(arrumaParagrafos(listaTextos(c.narrativa)), { rev, rigor: true });
+      for (const [id, v] of Object.entries(r.novos)) { rev[id] = { ...v, dia: num(c.dia, 1) }; if (v.st === 'revelado' && r.textos[id]) state.revelacoes = uniq([...(state.revelacoes || []), r.textos[id]]).slice(-40); }
+    }
+    if (!state.jogo && !state.briga && state.acoes.length) state.acoes = completaAcoes(segAcoes(state.acoes, rev));
+  }, undefined);
+}
+/* Linha curta que vai no FIM de todo pedido: o que ainda não sabem, o que suspeitam e o que já descobriram (só os assuntos da cena). */
+function segPedido(contexto){
+  return segSeguro(() => {
+    const t = segNorm(contexto), rev = state.revelados || {}, perto = SEGREDOS.filter(s => s.sobre.test(t)), ids = s => Object.keys(rev).filter(id => segDe(id) === s);
+    const diz = (s, st) => { const l = ids(s).filter(id => rev[id].st === st), n = l.map(id => id.split(':')[1]).filter(x => x && x !== '?').map(x => (segGente().v.find(p => p.ch[0] === x) || {}).nome || x); return l.length ? s.sabe + (n.length ? ` (${n.join(', ')})` : '') : ''; };
+    const nao = [...perto.filter(s => !ids(s).length).slice(0, 5).map(s => s.dica), selado() ? 'o que está em SÓ O MESTRE SABE' : ''].filter(Boolean), sus = perto.map(s => diz(s, 'suspeita')).filter(Boolean), sim = perto.map(s => diz(s, 'revelado')).filter(Boolean);
+    const l = [nao.length && `NÃO SABEM nem suspeitam: ${nao.join('; ')}`, sus.length && `só suspeitam (sem prova): ${sus.join('; ')}`, sim.length && `já descobriram: ${sim.join('; ')}`, (state.revelacoes || []).length && `também descobriram: ${cortaTexto(state.revelacoes.slice(-4).join('; '), 260)}`].filter(Boolean);
+    return `\n\nELE E OS AMIGOS (regra 17): só sabem o que viram ou ouviram${l.length ? '. ' + l.join('. ') : ''}.`;
+  }, '');
+}
+// Histórico que volta para a IA: vazamento antigo sai neutro, para ela não repetir o erro (o capítulo salvo não muda).
+function segHist(lista){
+  return segSeguro(() => { const r = leSegredos(lista, { rev: state.revelados || {}, rigor: true }); return r.ruins.length ? lista.map((p, i) => { const x = r.ruins.find(y => y.i === i); return x ? segNeutro(p, x.ids, segOnde(x.quem)) || segCorta(p, x.ids, x.quem) || '…' : p; }) : lista; }, lista);
+}
+// Dossiê na tela: os textos guardados passam pelo mesmo filtro (o save não muda).
+function segDossie(d){
+  return segSeguro(() => { const T = x => typeof x === 'string' && x ? segTela(x) || '—' : x, L = l => listaTextos(l).map(x => segTela(x)).filter(Boolean);
+    return { ...d, condicao: T(d.condicao), localizacao: T(d.localizacao), equipamento: T(d.equipamento), feed: d.feed.filter(p => segTela(p.texto)), fraquezas: d.fraquezas.map(x => ({ ...x, nome: T(x.nome) })),
+      companheiros: (d.companheiros || []).map(t => ({ ...t, funcao: T(t.funcao) })), cronica: { ...d.cronica, feitos: L(d.cronica.feitos), inimigos: L(d.cronica.inimigos), juramentos: L(d.cronica.juramentos) } }; }, d);
 }
 /* Tira o 1º parágrafo quando ele só repete data e local ("Dia 3 — Brentwood"). */
 function tirarCabecalho(paras){
@@ -4181,7 +4574,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = null
   state.historico.push({ role: 'model', text: compactModelText({ ...obj, narrativa, dia: dossie.dia }) });
   state.historico = state.historico.slice(-HIST_GUARDA);
   // Memória sem pedido extra: fatos de cada turno e, de tempos em tempos, a memória reescrita no próprio turno.
-  const fatos = listaTextos(obj.fatos).filter(x => !/^(nenhum|nada|—|-)\.?$/i.test(x)).slice(0, 3).map(x => `Dia ${dossie.dia}: ${x.replace(/^(?:dia \d+\s*[:—–-]\s*)+/i, '').slice(0, 220)}`);
+  const fatos = listaTextos(obj.fatos).filter(x => !/^(nenhum|nada|—|-)\.?$/i.test(x)).slice(0, 3 + (obj.fatosMais || 0)).map(x => `Dia ${dossie.dia}: ${x.replace(/^(?:dia \d+\s*[:—–-]\s*)+/i, '').slice(0, 220)}`);
   state.fatos = uniq([...(state.fatos || []), ...fatos]);
   state.fatosArquivo = uniq([...(state.fatosArquivo || []), ...fatos]).slice(-FATOS_ARQUIVO);
   if (state.fatos.length > 24) { const velhos = state.fatos.splice(0, state.fatos.length - FATOS_MAX); state.resumo += '\nOutros fatos: ' + listaInteira(velhos, 900, '; '); }
@@ -4235,6 +4628,9 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = null
   } else if (pedirMemoria) state.memoriaPendente = true;   // não veio: pede de novo no próximo turno
   state.acoes = state.jogo ? jogadasProntas(dossie, state.jogo) : state.briga ? ACOES_BRIGA.slice() : trocaAcoesMassantes(limpaAcoes(obj.acoes), cap);
   if (state.acoes.length < 4) state.acoes = completaAcoes(state.acoes, dossie);   // todo turno tem as 4 escolhas
+  // O que a história mostrou neste turno fica para sempre; suspeita pode virar certeza, nunca o contrário.
+  for (const [id, v] of Object.entries(obj.revelados || {})) if (!state.revelados[id] || state.revelados[id].st !== 'revelado') state.revelados[id] = { st: v.st, dia: dossie.dia };
+  if (obj.revelacoes && obj.revelacoes.length) state.revelacoes = uniq([...(state.revelacoes || []), ...obj.revelacoes]).slice(-40);
   state.turno++;
   const fim = textoDe(obj.fim).slice(0, 80);
   if (fim && !state.fim && dossie.anoEscolar >= 4 && !/^(nenhum|nao|não|nada)/i.test(fim)) {
@@ -4307,7 +4703,7 @@ Escreva uma memória única e cronológica (no máximo 600 palavras; não apague
     const text = await callAI({ system, messages: [{ role: 'user', text: prompt }], json: false, maxOut: 1800, signal: controller.signal });
     if (state !== meu) return;   // a jornada foi trocada enquanto a IA escrevia
     if (!fimNormal(callAI.fim)) throw new ApiError('a memória veio cortada; a atual foi mantida');
-    state.resumo = cortaTexto(text.trim(), MEMORIA_MAX);
+    state.resumo = cortaTexto(segMemoria(text.trim()), MEMORIA_MAX);
     guardaFatosNaoCobertos();
     state.memoriaPendente = false;
     state.historico = state.historico.slice(-keep);
